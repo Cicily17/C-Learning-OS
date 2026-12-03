@@ -1,6 +1,11 @@
 export interface User {
   id: string
   username: string
+  real_name?: string
+  student_id?: string
+  school?: string
+  major?: string
+  class_name?: string
   email?: string
   level: number
   exp: number

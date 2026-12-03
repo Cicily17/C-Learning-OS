@@ -23,6 +23,12 @@ class User(Base):
     email = Column(String(128), unique=True, nullable=True)
     password_hash = Column(String(128), nullable=False)
     role = Column(String(16), default="student")
+    # 校园身份信息（注册时采集，个人中心展示）
+    real_name = Column(String(64), nullable=True, index=True)
+    student_id = Column(String(64), nullable=True, unique=True, index=True)
+    school = Column(String(128), nullable=True)
+    major = Column(String(128), nullable=True)
+    class_name = Column(String(128), nullable=True)
     level = Column(Integer, default=1)
     exp = Column(Integer, default=0)
     total_study_seconds = Column(Integer, default=0)
@@ -306,6 +312,17 @@ class UserDailyTask(Base):
     completed = Column(Boolean, default=False)
     completed_at = Column(DateTime, nullable=True)
     exp_claimed = Column(Boolean, default=False)
+
+
+class ZsbCheckin(Base):
+    """专升本专栏每日打卡，按用户 + 日期唯一。"""
+    __tablename__ = "zsb_checkins"
+    id = Column(String(36), primary_key=True, default=uid)
+    user_id = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
+    checkin_date = Column(String(10), nullable=False, index=True)
+    exp_gained = Column(Integer, default=10)
+    created_at = Column(DateTime, default=now)
+    __table_args__ = (UniqueConstraint("user_id", "checkin_date", name="uq_zsb_checkin"),)
 
 
 class AiConfig(Base):

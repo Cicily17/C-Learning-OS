@@ -7,11 +7,13 @@ import {
   LayoutDashboard, BookOpen, Dumbbell, ClipboardList, Gamepad2,
   Archive, LogOut, Radio, Sparkles, Flame, Zap,
   AlertTriangle, X, ArrowRight, CircleAlert, Info,
+  GraduationCap, Trophy, UserRound, Moon, Sun,
 } from 'lucide-react'
 import { Text } from '@astryxdesign/core/Text'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Button } from '@astryxdesign/core/Button'
 import { gameApi } from '../api/client'
+import { useAppTheme } from '../theme'
 import { BrandLockup, CatAvatar, MascotMark } from './Brand'
 import type { ToastMessage, User } from '../types'
 
@@ -50,19 +52,25 @@ const navGroups: { label: string; en: string; items: NavItem[] }[] = [
     items: [
       { to: '/practice/setup', match: '/practice', label: '编程练习', en: 'Practice', no: '03', icon: Dumbbell,
         on: 'border-progress/25 bg-progress/10 text-progress', bar: 'bg-progress', iconColor: 'text-progress' },
-      { to: '/exams', match: '/exams', label: '模拟考试', en: 'Exam', no: '04', icon: ClipboardList,
+      { to: '/zsb', match: '/zsb', label: '专升本专栏', en: 'Upgrade', no: '04', icon: GraduationCap,
         on: 'border-challenge/25 bg-challenge/10 text-challenge', bar: 'bg-challenge', iconColor: 'text-challenge' },
-      { to: '/game/map', match: '/game', label: '闯关地图', en: 'Sector Map', no: '05', icon: Gamepad2,
+      { to: '/exams', match: '/exams', label: '模拟考试', en: 'Exam', no: '05', icon: ClipboardList,
+        on: 'border-challenge/25 bg-challenge/10 text-challenge', bar: 'bg-challenge', iconColor: 'text-challenge' },
+      { to: '/game/map', match: '/game', label: '闯关地图', en: 'Sector Map', no: '06', icon: Gamepad2,
         on: 'border-ai/25 bg-ai/10 text-ai', bar: 'bg-ai', iconColor: 'text-ai' },
     ],
   },
   {
     label: '工具', en: 'TOOLS',
     items: [
-      { to: '/ai', match: '/ai', label: 'AI 助手', en: 'Copilot', no: '06', icon: Sparkles,
+      { to: '/ai', match: '/ai', label: 'AI 助手', en: 'Copilot', no: '07', icon: Sparkles,
         on: 'border-ai/25 bg-ai/10 text-ai', bar: 'bg-ai', iconColor: 'text-ai' },
-      { to: '/archive', match: '/archive', label: '学习档案', en: 'Archive', no: '07', icon: Archive,
+      { to: '/leaderboard', match: '/leaderboard', label: '联网排行榜', en: 'Ranking', no: '08', icon: Trophy,
+        on: 'border-challenge/25 bg-challenge/10 text-challenge', bar: 'bg-challenge', iconColor: 'text-challenge' },
+      { to: '/archive', match: '/archive', label: '学习档案', en: 'Archive', no: '09', icon: Archive,
         on: 'border-progress/25 bg-progress/10 text-progress', bar: 'bg-progress', iconColor: 'text-progress' },
+      { to: '/profile', match: '/profile', label: '个人中心', en: 'Profile', no: '10', icon: UserRound,
+        on: 'border-learn/25 bg-learn/10 text-learn', bar: 'bg-learn', iconColor: 'text-learn' },
     ],
   },
 ]
@@ -93,9 +101,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={t.id}
               className={`animate-fade-up pointer-events-auto flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm backdrop-blur-xl ${
-                t.kind === 'error' ? 'border-danger/45 bg-[#2a1418]/95 text-danger-soft'
-                : t.kind === 'success' ? 'border-neon/40 bg-[#131f14]/95 text-neon-soft'
-                : 'border-learn/35 bg-ink-850/95 text-steel-300'
+                t.kind === 'error' ? 'border-danger/45 bg-ink-900/95 text-danger-soft'
+                : t.kind === 'success' ? 'border-neon/40 bg-ink-900/95 text-neon-soft'
+                : 'border-learn/35 bg-ink-900/95 text-steel-300'
               }`}
               style={{ boxShadow: '0 18px 40px rgba(0,0,0,0.5)' }}
             >
@@ -112,6 +120,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function Layout({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { mode, toggle } = useAppTheme()
   const [profile, setProfile] = useState<any>(null)
   const user = useMemo(() => JSON.parse(localStorage.getItem('clo_user') || '{}') as User, [])
   const current = resolveCurrent(location.pathname)
@@ -142,7 +151,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="cyber-grid-overlay" />
 
       {/* 左侧固定导航 */}
-      <aside className="relative z-10 hidden min-h-screen flex-col border-r border-ink-700/60 bg-[#0a0f15]/95 px-3 py-5 backdrop-blur-xl lg:flex">
+      <aside className="relative z-10 hidden min-h-screen flex-col border-r border-ink-700/60 bg-ink-950/95 px-3 py-5 backdrop-blur-xl lg:flex">
         {/* 品牌：C//CAT 编译猫 */}
         <div className="mb-7 px-2">
           <BrandLockup />
@@ -215,7 +224,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <div className="relative z-10 min-w-0">
         {/* 顶部状态栏 */}
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-ink-700/60 bg-[#080d12]/95 px-4 py-3 backdrop-blur-xl sm:px-6">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-ink-700/60 bg-ink-950/95 px-4 py-3 backdrop-blur-xl sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex items-center gap-2 lg:hidden">
               <MascotMark size={38} />
@@ -240,14 +249,19 @@ export function Layout({ children }: { children: ReactNode }) {
               <Zap size={13} /> <span className="font-mono">{exp}</span>
               <span className="text-xs text-steel-500">EXP</span>
             </div>
+            <button onClick={toggle} className="theme-toggle" title={mode === 'dark' ? '切换日间模式' : '切换夜间模式'}
+              aria-label={mode === 'dark' ? '切换日间模式' : '切换夜间模式'}>
+              {mode === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+              <span className="hidden sm:inline">{mode === 'dark' ? '日间' : '夜间'}</span>
+            </button>
             <div className="flex items-center gap-2.5 border-l border-ink-700/60 pl-2 sm:pl-3">
               <div className="relative flex h-9 w-9 items-center justify-center rounded-full border border-ai/35 bg-gradient-to-br from-ai/20 to-learn/15">
-                <span className="text-sm font-semibold text-text-primary">{(user.username || 'U').slice(0, 1).toUpperCase()}</span>
-                <span className="absolute -bottom-1 -right-1 rounded border border-challenge/40 bg-[#151a20] px-1 font-mono text-[10px] text-challenge">Lv{lv}</span>
+                <span className="text-sm font-semibold text-text-primary">{(user.real_name || user.username || 'U').slice(0, 1).toUpperCase()}</span>
+                <span className="absolute -bottom-1 -right-1 rounded border border-challenge/40 bg-ink-850 px-1 font-mono text-[10px] text-challenge">Lv{lv}</span>
               </div>
               <div className="hidden sm:block">
-                <div className="text-xs font-medium text-text-primary">{user.username || '学员'}</div>
-                <div className="text-xs text-steel-500">{level?.title || '学习终端用户'}</div>
+                <div className="text-xs font-medium text-text-primary">{user.real_name || user.username || '学员'}</div>
+                <div className="text-xs text-steel-500">{user.student_id || level?.title || '学习终端用户'}</div>
               </div>
             </div>
             <button onClick={logout} aria-label="退出登录" title="退出登录"
@@ -258,7 +272,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </header>
 
         {/* 移动端横向导航 */}
-        <nav className="flex gap-1.5 overflow-x-auto border-b border-ink-700/50 bg-[#0a0f15]/80 px-3 py-2 lg:hidden">
+        <nav className="flex gap-1.5 overflow-x-auto border-b border-ink-700/50 bg-ink-950/80 px-3 py-2 lg:hidden">
           {flatNav.map((item) => (
             <NavLink
               key={item.to}

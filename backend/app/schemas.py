@@ -7,19 +7,30 @@ from .models import uid
 
 
 class UserCreate(BaseModel):
-    username: str = Field(min_length=3, max_length=64)
+    """校园身份注册：学校 + 专业 + 学号 + 姓名 + 班级 + 密码。"""
+    school: str = Field(min_length=2, max_length=128)
+    major: str = Field(min_length=2, max_length=128)
+    student_id: str = Field(min_length=3, max_length=64)
+    real_name: str = Field(min_length=2, max_length=64)
+    class_name: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=6, max_length=128)
-    email: Optional[str] = None
 
 
 class UserLogin(BaseModel):
-    username: str
+    """登录只认姓名 + 学号 + 密码。"""
+    real_name: str
+    student_id: str
     password: str
 
 
 class UserOut(BaseModel):
     id: str
     username: str
+    real_name: Optional[str] = None
+    student_id: Optional[str] = None
+    school: Optional[str] = None
+    major: Optional[str] = None
+    class_name: Optional[str] = None
     email: Optional[str] = None
     level: int
     exp: int
@@ -124,6 +135,8 @@ class PracticeConfigIn(BaseModel):
     difficulties: list[str] = Field(default_factory=list)
     question_types: list[str] = Field(default_factory=list)
     bank: str = ""  # 题库筛选：leetcode/专升本/本科/考研，空为不限
+    region: str = ""  # 考区筛选，如「北京」
+    school: str = ""  # 院校筛选，如「北京联合大学」
     count: int = Field(default=10, ge=1, le=200)
     time_limit_minutes: Optional[int] = None
 
@@ -211,6 +224,9 @@ class ExamConfigIn(BaseModel):
     type_scores: dict[str, int] = Field(default_factory=dict)
     duration_minutes: int = Field(default=60, ge=1, le=600)
     total_score: Optional[int] = None
+    bank: str = ""  # 专升本等专项题库组卷，空为不限
+    region: str = ""  # 考区筛选，如「北京」
+    school: str = ""  # 院校筛选，如「北京联合大学」
 
 
 class ExamAnswerIn(BaseModel):

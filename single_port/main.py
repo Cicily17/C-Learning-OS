@@ -31,7 +31,8 @@ from sqlalchemy import event  # noqa: E402
 
 from app.config import settings  # noqa: E402
 from app.database import Base, engine  # noqa: E402
-from app.routers import ai, auth, exams, game, learning, practice, questions  # noqa: E402
+from app.migrate_identity import ensure_identity_schema  # noqa: E402
+from app.routers import ai, auth, exams, game, leaderboard, learning, practice, questions, zsb  # noqa: E402
 
 if settings.database_url.startswith("sqlite"):
 
@@ -52,13 +53,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (auth, learning, practice, exams, game, ai, questions):
+for module in (auth, learning, practice, exams, game, ai, questions, zsb, leaderboard):
     app.include_router(module.router)
 
 
 @app.on_event("startup")
 def _startup():
     Base.metadata.create_all(bind=engine)
+    ensure_identity_schema(engine)
 
 
 @app.get("/api/health")

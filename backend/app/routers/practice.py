@@ -71,6 +71,10 @@ def create_session(
         if valid_bank:
             # 多标签题库：JSON 数组成员匹配（在 Python 侧过滤，避免不同数据库方言差异）
             rows = [q for q in rows if question_banks.in_bank(q.banks_json, valid_bank)]
+        if payload.region:
+            rows = [q for q in rows if payload.region in (q.tags_json or "")]
+        if payload.school:
+            rows = [q for q in rows if payload.school in (q.tags_json or "")]
         return rows
 
     candidates = fetch_candidates()

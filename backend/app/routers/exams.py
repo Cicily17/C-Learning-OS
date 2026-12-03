@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from .. import game_service, history_service, models, schemas
+from .. import game_service, history_service, models, question_banks, schemas
 from ..auth import get_current_user
 from ..database import get_db
 from .practice import is_correct
@@ -47,6 +47,7 @@ def _paper_config(paper: models.ExamPaper) -> dict:
             "knowledge_point_ids": config.get("knowledge_point_ids", []),
             "difficulties": config.get("difficulties", []),
             "question_types": config.get("question_types", []),
+            "bank": config.get("bank", ""),
         },
     }
 
@@ -67,7 +68,16 @@ def create_paper(
         query = query.filter(models.Question.difficulty.in_(payload.difficulties))
     if payload.question_types:
         query = query.filter(models.Question.question_type.in_(payload.question_types))
-    candidates = query.all()
+    if payload.bank and payload.bank in question_banks.BANK_KEYS:
+        rows = query.all()
+        rows = [q for q in rows if question_banks.in_bank(q.banks_json, payload.bank)]
+        candidates = rows
+    else:
+        candidates = query.all()
+    if payload.region:
+        candidates = [q for q in candidates if payload.region in (q.tags_json or "")]
+    if payload.school:
+        candidates = [q for q in candidates if payload.school in (q.tags_json or "")]
 
     picked: list[models.Question] = []
     used: set[str] = set()

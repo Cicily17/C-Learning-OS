@@ -27,10 +27,37 @@ api.interceptors.response.use(
   },
 )
 
+export type RegisterPayload = {
+  school: string
+  major: string
+  student_id: string
+  real_name: string
+  class_name: string
+  password: string
+}
+
+export type LoginPayload = { real_name: string; student_id: string; password: string }
+
 export const authApi = {
-  register: (data: { username: string; password: string; email?: string }) => api.post('/auth/register', data),
-  login: (data: { username: string; password: string }) => api.post('/auth/login', data),
+  register: (data: RegisterPayload) => api.post('/auth/register', data),
+  login: (data: LoginPayload) => api.post('/auth/login', data),
   me: () => api.get('/auth/me'),
+}
+
+export const zsbApi = {
+  overview: () => api.get('/zsb/overview'),
+  papers: (params?: { year?: string; keyword?: string; region?: string; school?: string }) => api.get('/zsb/papers', { params }),
+  paper: (id: string) => api.get(`/zsb/papers/${id}`),
+  practicePaper: (id: string) => api.post(`/zsb/papers/${id}/practice`),
+  questions: (params?: { keyword?: string; difficulty?: string; region?: string; school?: string; topic?: string; page?: number; size?: number }) =>
+    api.get('/zsb/questions', { params }),
+  checkin: () => api.get('/zsb/checkin'),
+  doCheckin: () => api.post('/zsb/checkin'),
+}
+
+export const leaderboardApi = {
+  list: (type: 'duration' | 'accuracy' | 'count', limit = 10) =>
+    api.get('/leaderboard', { params: { type, limit } }),
 }
 
 export const learningApi = {

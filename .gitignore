@@ -29,6 +29,7 @@ build/
 
 # Runtime artifacts
 .runtime/
+backend/data/
 *.log
 *.pid
 

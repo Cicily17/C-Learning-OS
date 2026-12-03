@@ -3,45 +3,64 @@ export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
-      // Cyberpunk + Dark Tech 语义色板：每种颜色承担明确功能区分
+      // 语义色板：颜色通道由 src/styles/index.css 按日/夜模式提供，
+      // 这样所有 bg-*/text-*/border-* 与 /透明度修饰符都能跟着主题切换。
       colors: {
-        // 背景层级：深墨黑 → 深蓝灰面板
-        void: '#0A0E14',        // 最底层背景
+        void: 'rgb(var(--c-void) / <alpha-value>)',
         ink: {
-          950: '#10151C',       // 页面背景 #10151C
-          900: '#151C26',       // 顶栏/次级
-          850: '#19212B',       // 面板背景 #19212B
-          800: '#1F2936',       // 输入/卡片
-          700: '#2A3543',       // 边框
-          600: '#3A4757',       // 边框强调
+          950: 'rgb(var(--c-ink-950) / <alpha-value>)',
+          900: 'rgb(var(--c-ink-900) / <alpha-value>)',
+          850: 'rgb(var(--c-ink-850) / <alpha-value>)',
+          800: 'rgb(var(--c-ink-800) / <alpha-value>)',
+          700: 'rgb(var(--c-ink-700) / <alpha-value>)',
+          600: 'rgb(var(--c-ink-600) / <alpha-value>)',
         },
-        // 主强调色：荧光绿（主操作/成功/完成）
         neon: {
-          DEFAULT: '#58EB04',
-          dim: '#3FA803',
-          soft: '#97F75E',
+          DEFAULT: 'rgb(var(--c-neon) / <alpha-value>)',
+          dim: 'rgb(var(--c-neon-dim) / <alpha-value>)',
+          soft: 'rgb(var(--c-neon-soft) / <alpha-value>)',
         },
-        // 功能分区色
-        learn: { DEFAULT: '#38BDF8', dim: '#1E93C9', soft: '#7DD3FC' }, // 学习模块：电光蓝
-        ai: { DEFAULT: '#A78BFA', dim: '#7C5FE0', soft: '#C9B8FF' },    // AI 功能：科技紫
-        challenge: { DEFAULT: '#FFAA36', dim: '#D6891B', soft: '#FFC978' }, // 挑战任务：活力橙
-        danger: { DEFAULT: '#FF5B64', dim: '#D63E47', soft: '#FF9096' },    // 错误提示：警示红
-        progress: { DEFAULT: '#2DD4BF', dim: '#159E8C', soft: '#6EE7D8' },  // 学习进度：科技青
-        // 文字
+        learn: {
+          DEFAULT: 'rgb(var(--c-learn) / <alpha-value>)',
+          dim: 'rgb(var(--c-learn-dim) / <alpha-value>)',
+          soft: 'rgb(var(--c-learn-soft) / <alpha-value>)',
+        },
+        ai: {
+          DEFAULT: 'rgb(var(--c-ai) / <alpha-value>)',
+          dim: 'rgb(var(--c-ai-dim) / <alpha-value>)',
+          soft: 'rgb(var(--c-ai-soft) / <alpha-value>)',
+        },
+        challenge: {
+          DEFAULT: 'rgb(var(--c-challenge) / <alpha-value>)',
+          dim: 'rgb(var(--c-challenge-dim) / <alpha-value>)',
+          soft: 'rgb(var(--c-challenge-soft) / <alpha-value>)',
+        },
+        danger: {
+          DEFAULT: 'rgb(var(--c-danger) / <alpha-value>)',
+          dim: 'rgb(var(--c-danger-dim) / <alpha-value>)',
+          soft: 'rgb(var(--c-danger-soft) / <alpha-value>)',
+        },
+        progress: {
+          DEFAULT: 'rgb(var(--c-progress) / <alpha-value>)',
+          dim: 'rgb(var(--c-progress-dim) / <alpha-value>)',
+          soft: 'rgb(var(--c-progress-soft) / <alpha-value>)',
+        },
         text: {
-          primary: '#E8EDF4',
-          secondary: '#94A3B8',
+          primary: 'rgb(var(--c-text-primary) / <alpha-value>)',
+          secondary: 'rgb(var(--c-text-secondary) / <alpha-value>)',
         },
         steel: {
-          300: '#B6C2D2',
-          400: '#94A3B8',       // 次要文字 #94A3B8
-          500: '#64748B',
-          600: '#475569',
+          300: 'rgb(var(--c-steel-300) / <alpha-value>)',
+          400: 'rgb(var(--c-steel-400) / <alpha-value>)',
+          500: 'rgb(var(--c-steel-500) / <alpha-value>)',
+          600: 'rgb(var(--c-steel-600) / <alpha-value>)',
         },
       },
       fontFamily: {
-        sans: ['Inter', 'Segoe UI', 'Microsoft YaHei', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Consolas', 'monospace'],
+        // 瑞士国际主义排印：无衬线优先，中文回退到本机字形；
+        // 数字用等宽 + tabular-nums，保证榜单和统计对齐。
+        sans: ['Inter', 'Helvetica Neue', 'Arial', 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', 'sans-serif'],
+        mono: ['JetBrains Mono', 'SFMono-Regular', 'Consolas', 'monospace'],
       },
       // 字号统一走 Astryx 主题的语义 token，避免页面里散落的硬编码小字号
       fontSize: {

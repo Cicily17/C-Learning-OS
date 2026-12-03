@@ -7,7 +7,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688.svg)](https://fastapi.tiangolo.com)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6.svg)](https://www.typescriptlang.org)
 
-这不是一个静态展示页面，而是一套能真正跑起来的完整系统：12 章 / 75 个知识点、**586 道题（五个题库）**、14 套试卷、级联删除、服务端判分、真实经验值与成就解锁。所有统计数字都来自你的作答记录，没有一条是写死的。
+这不是一个静态展示页面，而是一套能真正跑起来的完整系统：12 章 / 75 个知识点、**1127 道题（五个题库，其中专升本 721 道可用）**、42 套试卷（10 套外省历年卷 + 18 套北京考纲模拟卷 + 14 套综合卷）、专升本每日打卡、三类联网排行榜、级联删除、服务端判分、真实经验值与成就解锁。所有统计数字都来自你的作答记录，没有一条是写死的。
 
 <!-- 截图：工作台 / 闯关地图 / 代码答题区 -->
 ![学习工作台](docs/screenshots/dashboard.png)
@@ -21,9 +21,9 @@
 
 **https://c-learning-os.app.workbuddy.host/?sharecode=AYKQHKKFE5**
 
-演示环境为随包 SQLite 版本（无需外部数据库），注册即可使用；每次重新发布会把数据重置为种子题库，仅作体验。想长期使用请按下方「快速开始」本地部署。
+演示环境为随包 SQLite 版本（无需外部数据库），用 **学校 + 专业 + 学号 + 姓名 + 班级 + 密码** 注册，表单内容自动暂存在浏览器；登录只需 **姓名 + 学号 + 密码**。每次重新发布会把数据重置为种子题库与演示账号，仅作体验。想长期使用请按下方「快速开始」本地部署。
 
-想直接看效果可以用演示账号：**`demo` / `demo1234`**（已随 `seed.db` 出厂，重新发布也不会丢）。
+想直接看效果可以用演示账号：姓名 **`演示同学`**、学号 **`2024000001`**、密码 **`demo1234`**（随 `seed.db` 出厂，排行榜演示数据也一并预置）。
 
 > 访问时请保留 `?sharecode=AYKQHKKFE5`，直接打开裸域名会提示「链接不完整」。
 
@@ -37,6 +37,10 @@
 | 知识课堂 | 12 章 / 75 个知识点，章节目录 + 关键字搜索，教学详情（核心概念、语法、常见错误、关联知识点），进度与收藏 |
 | 代码逐行拆解 | 内置 C 静态分析器：逐行给出「在做什么 / 为什么这样写」，可点击代码行与讲解双向定位，附执行轨迹、真实输出推演、易错点与结构统计（不依赖大模型，代码不出浏览器） |
 | 编程练习 | 五题库（LeetCode / 专升本 / 本科 / 考研 / AI）、知识点树形多选、四档难度、自定义题量、六档时限、九种题型；实时可用题量预览，题量不足时自动补题 |
+| 专升本专栏 | 位于「编程练习」下方，默认进入「北京考区」：北京按三校公开考纲编排（北京联合大学 / 北京石油化工学院 / 北方工业大学），721 道专升本可用题，其中 334 道北京题（含 23 道公开官方参考样题，答案逐题人工核对）；其余省份保留 10 套真题卷。18 套北京「考纲模拟卷」明确标注非官方真题；单选题经二次独立作答复核，不一致或缺答案唯一性的题目已下架；每日打卡（连续天数 + 经验），可按考区 / 院校 / 章节 / 题型翻找习题并发起专项练习或考试 |
+| 联网排行榜 | 从真实学习 / 练习 / 考试记录实时聚合：最长练习时间、正确率最高（至少 5 题）、刷题最多三榜，显示自己在榜上的位置 |
+| 个人中心 | 登录后查看注册时自动保存的学校、专业、学号、姓名、班级，以及等级、经验、连续学习和练习次数 |
+| 日 / 夜模式 | Astryx 主题令牌统一驱动字体与配色，夜间深色为默认、日间白色背景；侧栏顶部可随时切换，字号与对比度按主题分别校准 |
 | 代码答题区 | 左题目 / 右代码的双栏布局：题目信息、测试方法提取、AI 思路提示；内联幽灵补全（输入前 2 个字母即联想，可 ↑↓ 挑选、Tab 接受）；底部运行区支持 stdin 与 gcc 语法检查 |
 | 模拟考试 | 按章节 / 知识点 / 题型 / 分值组卷，倒计时自动交卷，答题卡与疑难标记，服务端判分，考试报告（分数构成、薄弱项、建议、导出） |
 | 答案订正 | 练习与考试报告均支持**逐题对照**：题号导航（对绿错红）、只看错题、你的答案 / 正确答案 / 解析 / 得分，←→ 键翻题；编程题的参考答案以 **可复制的 C 代码块** 呈现 |
@@ -51,6 +55,7 @@
 - **删除是真删除**：级联清理作答明细与学习记录，并回退错题本计数，统计不会残留幽灵数据。
 - **密钥不落前端**：AI Key 只存在服务端配置，配置接口不回传密钥。
 - **不虚构数据**：条件不满足时返回 409 并提示放宽条件，没有记录就展示空状态。
+- **题目标注来源**：北京专升本没有全市统一真题，18 套卷面明确标注「考纲模拟卷」；23 道公开官方参考样题单独标记来源。单选 / 填空题经过第二次独立作答复核，答案不一致或答案不唯一的题目直接下架，宁缺毋滥。
 
 ---
 
@@ -59,7 +64,7 @@
 - **前端**：React 19 + TypeScript + Vite 6 + Tailwind CSS 3 + [Astryx](https://www.npmjs.com/package/@astryxdesign/core) 组件库（`c-cyber` 主题）+ ECharts + Prism + Lucide
 - **后端**：Python 3.10+ / FastAPI + SQLAlchemy 1.4 + PostgreSQL（生产）或 SQLite（单端口发行版）+ PyJWT + bcrypt
 - **AI**：兼容 OpenAI Chat Completions 协议（默认对接 DeepSeek）；未配置密钥时自动回退内置规则引擎，功能不中断
-- **视觉**：Cyberpunk / Dark Tech，语义化设计 token 分色（荧光绿主操作、电光蓝学习、科技紫 AI、活力橙挑战、警示红错误），配色集中在 `frontend/src/styles/index.css` 与 `frontend/tailwind.config.js`
+- **视觉**：Cyberpunk / Dark Tech + 日 / 夜双主题；夜间默认，日间白底。语义化设计 token 分色（荧光绿主操作、电光蓝学习、科技紫 AI、活力橙挑战、警示红错误），字阶与对比度按 Astryx 令牌统一校准，配色集中在 `frontend/src/styles/index.css` 与 `frontend/tailwind.config.js`，主题切换在 `frontend/src/theme.tsx`
 
 ---
 
@@ -152,19 +157,21 @@ PYTHONPATH=. python tests/test_banks.py     # 五题库、按库组卷、AI 题�
 C-Learning-OS/
 ├── backend/
 │   ├── app/
-│   │   ├── routers/          # auth / learning / practice / exams / game / ai / questions
+│   │   ├── routers/          # auth / learning / practice / exams / game / ai / questions / zsb / leaderboard
 │   │   ├── ai/               # 规则引擎、LLM provider、C 子集解释器
-│   │   ├── models.py         # 22 张数据表
-│   │   ├── schemas.py        # 接口契约（含考试字段白名单）
+│   │   ├── models.py         # 24 张数据表（含学生身份字段与专升本打卡）
+│   │   ├── schemas.py        # 接口契约（含考试字段白名单、考区/院校筛选）
 │   │   ├── game_service.py   # 经验等级、成就、每日任务、章节解锁
 │   │   ├── history_service.py# 删除记录时回退错题计数
-│   │   └── seed*.py          # 分阶段种子数据与题库生成
+│   │   ├── migrate_identity.py # 旧库补学校/专业/学号/姓名/班级字段
+│   │   ├── qa_zsb_bank.py    # 专升本题库二次质检（独立作答复核）
+│   │   └── seed*.py          # 分阶段种子数据、北京题库与模拟卷生成
 │   └── tests/                # 端到端业务流测试
 ├── frontend/
 │   └── src/
-│       ├── pages/            # 工作台 / 知识 / 练习 / 考试 / 地图 / AI / 档案
-│       ├── components/       # 布局、代码答题区、逐题订正等
-│       ├── lib/              # C 关键字补全、光标测量
+│       ├── pages/            # 工作台 / 知识 / 练习 / 考试 / 专升本 / 排行榜 / 个人中心 / 地图 / AI / 档案
+│       ├── components/       # 布局、代码答题区、逐行拆解、逐题订正、品牌组件
+│       ├── lib/              # C 关键字补全、光标测量、C 表达式求值、逐行分析
 │       ├── themes/           # Astryx 主题（c-cyber）
 │       └── api/              # HTTP 客户端
 ├── single_port/              # 单端口入口与依赖清单
@@ -172,7 +179,7 @@ C-Learning-OS/
 └── docs/                     # 运行说明、测试报告、已知问题、截图
 ```
 
-主要数据表：`users`、`chapters`、`knowledge_points`、`questions`、`question_options`、`practice_sessions`、`practice_answers`、`exam_papers`、`exam_questions`、`exam_answer_keys`、`exam_sessions`、`exam_answers`、`learning_records`、`wrong_questions`、`favorites`、`achievements`、`user_progress`。
+主要数据表：`users`（学校 / 专业 / 学号 / 姓名 / 班级）、`chapters`、`knowledge_points`、`questions`、`question_options`、`practice_sessions`、`practice_answers`、`exam_papers`、`exam_questions`、`exam_answer_keys`、`exam_sessions`、`exam_answers`、`learning_records`、`wrong_questions`、`favorites`、`achievements`、`user_progress`、`zsb_checkins`。
 
 ---
 
@@ -185,6 +192,8 @@ C-Learning-OS/
 | `/api/practice` | 组卷、答题、提交判分、历史删除、错题、分层提示 |
 | `/api/exams` | 组卷、考试过程、交卷判分、考试报告 |
 | `/api/game` | 关卡地图、等级、成就、每日任务、章节挑战 |
+| `/api/zsb` | 专升本总览、北京考区院校 / 试卷 / 题目筛选、每日打卡、试卷练习 |
+| `/api/leaderboard` | 三类实时榜单：最长练习时间、正确率最高、刷题最多 |
 | `/api/ai` | 助手对话、代码提示、C 代码运行、配置状态 |
 | `/api/questions` | 可用量预览、AI 出题、自编题、我的题目 |
 
@@ -200,6 +209,8 @@ C-Learning-OS/
 - 考试题目只来自固定题库，AI 实时出题不进入正式考试，以保证公平与可复核。
 - `streak_days` 目前按练习提交累加，尚未按自然日零点刷新。
 - AI 题库实时组卷依赖外部大模型，未配置密钥时会回退到本地题库。
+- 北京专升本专业课由考点校自主命题，没有全市统一真题；本项目按三校公开考纲与 23 道官方参考样题编排，18 套卷明确标注「考纲模拟卷」，不冒充原卷。外省 10 套卷为公开资料整理与改编，使用前请对照报考院校当年大纲。
+- 公网演示版使用随包 SQLite，重新发布会把用户与学习记录重置为种子数据；需要长期保存请按「快速开始」本地部署或接 PostgreSQL。
 
 ---
 

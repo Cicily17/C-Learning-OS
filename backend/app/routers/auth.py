@@ -10,14 +10,21 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 @router.post("/register", response_model=schemas.Token)
 def register(payload: schemas.UserCreate, db: Session = Depends(get_db)):
-    if db.query(models.User).filter(models.User.username == payload.username).first():
-        raise HTTPException(status_code=400, detail="用户名已存在")
-    if payload.email and db.query(models.User).filter(models.User.email == payload.email).first():
-        raise HTTPException(status_code=400, detail="邮箱已存在")
+    """校园身份注册。学号作为系统内唯一账号，姓名 + 学号 + 密码登录。"""
+    sid = payload.student_id.strip()
+    if db.query(models.User).filter(models.User.student_id == sid).first():
+        raise HTTPException(status_code=400, detail="该学号已注册，请直接登录")
+    # 兼容旧账号：username 用学号作为唯一键
+    if db.query(models.User).filter(models.User.username == sid).first():
+        raise HTTPException(status_code=400, detail="该学号已注册，请直接登录")
 
     user = models.User(
-        username=payload.username,
-        email=payload.email,
+        username=sid,
+        student_id=sid,
+        real_name=payload.real_name.strip(),
+        school=payload.school.strip(),
+        major=payload.major.strip(),
+        class_name=payload.class_name.strip(),
         password_hash=hash_password(payload.password),
     )
     db.add(user)
@@ -28,9 +35,15 @@ def register(payload: schemas.UserCreate, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=schemas.Token)
 def login(payload: schemas.UserLogin, db: Session = Depends(get_db)):
-    user = db.query(models.User).filter(models.User.username == payload.username).first()
-    if not user or not verify_password(payload.password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
+    user = db.query(models.User).filter(
+        models.User.student_id == payload.student_id.strip(),
+    ).first()
+    if not user or (user.real_name or "").strip() != payload.real_name.strip():
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="姓名或学号不正确")
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="密码不正确")
+    if user.status != "active":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="账号不可用，请联系管理员")
     return schemas.Token(access_token=create_access_token(user.id), user=user)
 
 

@@ -13,6 +13,9 @@ import ExamSession from './pages/ExamSession'
 import ExamReport from './pages/ExamReport'
 import GameMap from './pages/GameMap'
 import AiAssistant from './pages/AiAssistant'
+import Zsb from './pages/Zsb'
+import Leaderboard from './pages/Leaderboard'
+import Profile from './pages/Profile'
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   if (!localStorage.getItem('clo_token')) return <Navigate to="/login" replace />
@@ -34,8 +37,11 @@ export default function App() {
                   <Route path="/learning" element={<Learning />} />
                   <Route path="/learning/:chapterId/:kpId" element={<KnowledgeDetail />} />
                   <Route path="/practice/setup" element={<PracticeSetup />} />
+                  <Route path="/zsb" element={<Zsb />} />
                   <Route path="/practice/session/:id" element={<PracticeSession />} />
                   <Route path="/practice/result/:id" element={<PracticeResult />} />
+                  <Route path="/leaderboard" element={<Leaderboard />} />
+                  <Route path="/profile" element={<Profile />} />
                   <Route path="/archive" element={<Archive />} />
                   <Route path="/exams" element={<ExamSetup />} />
                   <Route path="/exams/session/:id" element={<ExamSession />} />

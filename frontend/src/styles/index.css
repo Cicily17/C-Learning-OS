@@ -3,25 +3,131 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  /* Astryx 主题的 light-dark() 色彩需要在 light dark 方案下解析，
-     实际外观仍由 <Theme mode="dark"> 决定。 */
-  color-scheme: light dark;
-  background: #080c11;
-  color: #e8edf4;
-  /* 设计 token（Astryx 语义化方法论）：功能分色，单一真相源 */
-  --bg-base: #0b1017;
+/* ── 主题令牌：颜色以 RGB 通道保存，Tailwind 用 rgb(var(--c-x) / <alpha-value>) 消费。
+   夜间为默认；日间不是简单反色，而是重新分配对比度与强调色的明度。 */
+:root,
+:root[data-mode='dark'] {
+  color-scheme: dark;
+  --c-void: 8 12 17;
+  --c-ink-950: 16 21 28;
+  --c-ink-900: 21 28 38;
+  --c-ink-850: 25 33 43;
+  --c-ink-800: 31 41 54;
+  --c-ink-700: 42 53 67;
+  --c-ink-600: 58 71 87;
+  --c-neon: 88 235 4;
+  --c-neon-dim: 63 168 3;
+  --c-neon-soft: 151 247 94;
+  --c-learn: 56 189 248;
+  --c-learn-dim: 30 147 201;
+  --c-learn-soft: 125 211 252;
+  --c-ai: 167 139 250;
+  --c-ai-dim: 124 95 224;
+  --c-ai-soft: 201 184 255;
+  --c-challenge: 255 170 54;
+  --c-challenge-dim: 214 137 27;
+  --c-challenge-soft: 255 201 120;
+  --c-danger: 255 91 100;
+  --c-danger-dim: 214 62 71;
+  --c-danger-soft: 255 144 150;
+  --c-progress: 45 212 191;
+  --c-progress-dim: 21 158 140;
+  --c-progress-soft: 110 231 216;
+  --c-text-primary: 249 251 254;
+  --c-text-secondary: 205 216 230;
+  --c-steel-300: 205 216 230;
+  --c-steel-400: 186 199 216;
+  --c-steel-500: 158 175 197;
+  --c-steel-600: 130 148 172;
+  --bg-base: #080c11;
   --bg-panel: #141c25;
-  --c-primary: #58eb04;
-  --c-learn: #38bdf8;
-  --c-ai: #a78bfa;
-  --c-challenge: #ffaa36;
-  --c-danger: #ff5b64;
-  --c-progress: #2dd4bf;
-  --text-primary: #e8edf4;
-  --text-secondary: #94a3b8;
+  --panel-a: rgba(26, 35, 46, 0.90);
+  --panel-b: rgba(14, 19, 26, 0.92);
+  --panel-c: rgba(12, 17, 23, 0.94);
+  --panel-line: rgba(42, 53, 67, 0.70);
+  --grid-line: rgba(88, 235, 4, 0.026);
+  --glow-a: rgba(88, 235, 4, 0.11);
+  --glow-b: rgba(56, 189, 248, 0.09);
+  --glow-c: rgba(167, 139, 250, 0.06);
+  --shadow: rgba(0, 0, 0, 0.34);
+  --code-bg: #0b1017;
   --line: rgba(58, 71, 87, 0.62);
   --line-strong: rgba(88, 235, 4, 0.28);
+}
+
+:root[data-mode='light'] {
+  color-scheme: light;
+  --c-void: 255 255 255;
+  --c-ink-950: 255 255 255;
+  --c-ink-900: 248 250 252;
+  --c-ink-850: 241 245 249;
+  --c-ink-800: 232 238 245;
+  --c-ink-700: 203 213 225;
+  --c-ink-600: 148 163 184;
+  --c-neon: 27 122 0;
+  --c-neon-dim: 20 90 0;
+  --c-neon-soft: 36 150 8;
+  --c-learn: 2 105 156;
+  --c-learn-dim: 3 84 125;
+  --c-learn-soft: 14 116 168;
+  --c-ai: 109 40 217;
+  --c-ai-dim: 91 33 182;
+  --c-ai-soft: 124 58 237;
+  --c-challenge: 180 83 9;
+  --c-challenge-dim: 146 64 6;
+  --c-challenge-soft: 194 91 12;
+  --c-danger: 180 35 24;
+  --c-danger-dim: 153 27 18;
+  --c-danger-soft: 198 48 36;
+  --c-progress: 15 118 110;
+  --c-progress-dim: 10 92 86;
+  --c-progress-soft: 17 138 128;
+  --c-text-primary: 12 20 36;
+  --c-text-secondary: 51 65 85;
+  --c-steel-300: 51 65 85;
+  --c-steel-400: 71 85 105;
+  --c-steel-500: 90 104 125;
+  --c-steel-600: 100 116 139;
+  --bg-base: #f5f7fa;
+  --bg-panel: #ffffff;
+  --panel-a: rgba(255, 255, 255, 0.96);
+  --panel-b: rgba(248, 250, 252, 0.96);
+  --panel-c: rgba(244, 247, 250, 0.96);
+  --panel-line: rgba(203, 213, 225, 0.90);
+  --grid-line: rgba(27, 122, 0, 0.045);
+  --glow-a: rgba(27, 122, 0, 0.07);
+  --glow-b: rgba(2, 105, 156, 0.06);
+  --glow-c: rgba(109, 40, 217, 0.05);
+  --shadow: rgba(15, 23, 42, 0.09);
+  --code-bg: #f1f5f9;
+  --line: rgba(148, 163, 184, 0.55);
+  --line-strong: rgba(27, 122, 0, 0.30);
+}
+
+/* Astryx 字阶覆写：只调整 defineTheme 的 base/ratio 结果令牌，不散落硬编码字号。
+   属性选择器权重高于 @scope 的 :scope，保证夜间/日间都能拿到更清晰的字阶与对比度。 */
+html[data-astryx-theme='c-cyber'] {
+  --font-size-2xs: 0.8125rem;
+  --font-size-xs: 0.875rem;
+  --font-size-sm: 1rem;
+  --font-size-base: 1.125rem;
+  --font-size-lg: 1.3125rem;
+  --font-size-xl: 1.5rem;
+  --font-size-2xl: 1.75rem;
+  --font-size-3xl: 2.125rem;
+  --text-supporting-size: 1rem;
+  --text-heading-6-size: 1rem;
+  --text-body-weight: 400;
+  --text-label-weight: 600;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
+  --font-weight-bold: 800;
+  --font-family-body: Figtree, Inter, 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', sans-serif;
+  --font-family-heading: Figtree, Inter, 'PingFang SC', 'Microsoft YaHei UI', 'Noto Sans SC', sans-serif;
+  --font-family-code: 'JetBrains Mono', 'SF Mono', Consolas, 'Microsoft YaHei UI', monospace;
+  --color-text-primary: light-dark(#0c1424, #f9fbfe);
+  --color-text-secondary: light-dark(#334155, #cdd8e6);
+  --color-text-disabled: light-dark(#64748b, #8295ad);
 }
 
 * { box-sizing: border-box; }
@@ -29,46 +135,50 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: #080c11;
-  /* 低透明度网格 + 顶部双色光晕 + 底部地平线，学习驾驶舱氛围 */
+  font-size: 16px;
+  line-height: 1.62;
+  background-color: var(--bg-base);
   background-image:
-    radial-gradient(1100px 560px at 14% -12%, rgba(88, 235, 4, 0.11), transparent 62%),
-    radial-gradient(900px 520px at 96% -4%, rgba(56, 189, 248, 0.09), transparent 58%),
-    radial-gradient(1000px 600px at 78% 108%, rgba(167, 139, 250, 0.06), transparent 60%),
-    linear-gradient(rgba(88, 235, 4, 0.026) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(88, 235, 4, 0.026) 1px, transparent 1px);
+    radial-gradient(1100px 560px at 14% -12%, var(--glow-a), transparent 62%),
+    radial-gradient(900px 520px at 96% -4%, var(--glow-b), transparent 58%),
+    radial-gradient(1000px 600px at 78% 108%, var(--glow-c), transparent 60%),
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px;
   background-attachment: fixed;
-  font-family: Inter, 'Segoe UI', 'Microsoft YaHei', sans-serif;
-  color: #e8edf4;
+  font-family: var(--font-family-body, Figtree), Inter, 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  color: rgb(var(--c-text-primary));
+  transition: background-color 0.28s ease, color 0.28s ease;
 }
 
-/* 顶部/侧栏装饰性扫描线与暗角 */
+/* 标题排印： tighter tracking + 更稳的字重阶梯 */
+h1, h2, h3, h4 { letter-spacing: -0.02em; }
+
 .cyber-grid-overlay {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
   background:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 4px),
-    radial-gradient(ellipse at center, transparent 55%, rgba(3, 6, 9, 0.55) 100%);
-  opacity: 0.55;
+    repeating-linear-gradient(0deg, rgba(127, 140, 160, 0.035) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at center, transparent 62%, var(--glow-c) 100%);
+  opacity: 0.5;
 }
 
 ::-webkit-scrollbar { width: 9px; height: 9px; }
-::-webkit-scrollbar-track { background: #0b1017; }
-::-webkit-scrollbar-thumb { background: #2a3543; border-radius: 6px; border: 2px solid #0b1017; }
-::-webkit-scrollbar-thumb:hover { background: #3a4757; }
+::-webkit-scrollbar-track { background: var(--bg-base); }
+::-webkit-scrollbar-thumb { background: rgb(var(--c-ink-700)); border-radius: 6px; border: 2px solid var(--bg-base); }
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--c-ink-600)); }
 
-::selection { background: rgba(88, 235, 4, 0.28); color: #e8edf4; }
+::selection { background: rgb(var(--c-neon) / 0.24); color: rgb(var(--c-text-primary)); }
 
 @layer components {
   /* 模块化卡片：细边框 + 顶部高光描边 + 低饱和玻璃底 */
   .panel {
-    @apply relative rounded-2xl border border-ink-700/70;
-    background:
-      linear-gradient(158deg, rgba(26, 35, 46, 0.9) 0%, rgba(14, 19, 26, 0.92) 58%, rgba(12, 17, 23, 0.94) 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 22px 48px rgba(0, 0, 0, 0.34);
+    @apply relative rounded-2xl border;
+    border-color: var(--panel-line);
+    background: linear-gradient(158deg, var(--panel-a) 0%, var(--panel-b) 58%, var(--panel-c) 100%);
+    box-shadow: inset 0 1px 0 rgb(var(--c-text-primary) / 0.035), 0 18px 42px var(--shadow);
     backdrop-filter: blur(14px);
     transition: border-color 0.25s ease, box-shadow 0.25s ease;
   }
@@ -76,12 +186,12 @@ body {
     content: '';
     position: absolute;
     left: 18px; right: 18px; top: -1px; height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(88, 235, 4, 0.42), rgba(56, 189, 248, 0.16), transparent);
+    background: linear-gradient(90deg, transparent, rgb(var(--c-neon) / 0.42), rgb(var(--c-learn) / 0.16), transparent);
     opacity: 0.8;
   }
   .panel:hover {
-    border-color: rgba(88, 235, 4, 0.22);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 24px 54px rgba(0, 0, 0, 0.4);
+    border-color: rgb(var(--c-neon) / 0.30);
+    box-shadow: inset 0 1px 0 rgb(var(--c-text-primary) / 0.04), 0 20px 48px var(--shadow);
   }
   .panel-head {
     @apply flex flex-wrap items-center justify-between gap-3 border-b border-ink-700/60 px-5 py-4;
@@ -93,7 +203,7 @@ body {
   .panel-title::before {
     content: '';
     width: 3px; height: 15px; border-radius: 2px;
-    background: linear-gradient(to bottom, #58eb04, #2dd4bf);
+    background: linear-gradient(to bottom, rgb(var(--c-neon)), rgb(var(--c-progress)));
     box-shadow: 0 0 10px rgba(88, 235, 4, 0.55);
   }
   .panel-hint { @apply text-xs font-normal text-steel-500; }
@@ -106,7 +216,7 @@ body {
   }
   .eyebrow-dot {
     width: 6px; height: 6px; border-radius: 2px;
-    background: #58eb04;
+    background: rgb(var(--c-neon));
     box-shadow: 0 0 10px rgba(88, 235, 4, 0.7);
   }
 
@@ -124,14 +234,14 @@ body {
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-neon px-5 py-2.5 text-sm font-semibold text-void transition;
     box-shadow: 0 0 0 1px rgba(88,235,4,0.5), 0 10px 26px rgba(88,235,4,0.16);
   }
-  .btn-primary:hover { background: #97f75e; box-shadow: 0 0 0 1px rgba(151,247,94,0.6), 0 12px 30px rgba(88,235,4,0.28); }
+  .btn-primary:hover { background: rgb(var(--c-neon-soft)); box-shadow: 0 0 0 1px rgba(151,247,94,0.6), 0 12px 30px rgba(88,235,4,0.28); }
   .btn-primary:active { transform: scale(0.98); }
   .btn-primary:disabled { cursor: not-allowed; opacity: 0.4; box-shadow: none; }
 
   .btn-ghost {
     @apply inline-flex items-center justify-center gap-2 rounded-xl border border-ink-600/70 bg-ink-800/40 px-4 py-2.5 text-sm text-steel-300 transition;
   }
-  .btn-ghost:hover { border-color: rgba(88,235,4,0.45); color: #58eb04; background: rgba(88,235,4,0.06); }
+  .btn-ghost:hover { border-color: rgba(88,235,4,0.45); color: rgb(var(--c-neon)); background: rgba(88,235,4,0.06); }
   .btn-ghost:active { transform: scale(0.98); }
   .btn-ghost:disabled { cursor: not-allowed; opacity: 0.4; }
 
@@ -154,7 +264,7 @@ body {
 
   /* IDE 代码区：深邃背景 + 等宽字体 */
   .code-block {
-    @apply overflow-x-auto rounded-xl border border-ink-700/80 bg-[#0b1017] p-4 font-mono text-sm leading-6 text-steel-300;
+    @apply overflow-x-auto rounded-xl border border-ink-700/80 bg-[var(--code-bg)] p-4 font-mono text-sm leading-6 text-steel-300;
     box-shadow: inset 0 0 30px rgba(0,0,0,0.4);
   }
 
@@ -165,7 +275,7 @@ body {
   }
   .progress-fill {
     @apply h-full rounded-full transition-all duration-500;
-    background: linear-gradient(90deg, #159e8c, #2dd4bf, #58eb04);
+    background: linear-gradient(90deg, rgb(var(--c-progress-dim)), rgb(var(--c-progress)), rgb(var(--c-neon)));
     box-shadow: 0 0 10px rgba(45,212,191,0.45);
   }
 
@@ -204,7 +314,7 @@ body {
     background: linear-gradient(180deg, rgba(88,235,4,0.95), rgba(45,212,191,0.45));
     box-shadow: 0 0 8px rgba(88,235,4,0.22);
   }
-  .spark-bar[data-dim='true'] { background: #2a3543; box-shadow: none; }
+  .spark-bar[data-dim='true'] { background: rgb(var(--c-ink-700)); box-shadow: none; }
 }
 
 .sr-only {
@@ -342,7 +452,7 @@ body {
   z-index: 3;
   width: 6px; height: 6px;
   border-radius: 50%;
-  background: #58eb04;
+  background: rgb(var(--c-neon));
   box-shadow: 0 0 10px rgba(88, 235, 4, 0.9);
   animation: brand-ping 2.6s ease-in-out infinite;
 }
@@ -355,13 +465,13 @@ body {
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.06em;
-  color: #e8edf4;
+  color: rgb(var(--c-text-primary));
 }
-.brand-slash { color: #58eb04; margin: 0 1px; text-shadow: 0 0 12px rgba(88, 235, 4, 0.55); }
+.brand-slash { color: rgb(var(--c-neon)); margin: 0 1px; text-shadow: 0 0 12px rgba(88, 235, 4, 0.55); }
 .brand-caret {
   width: 8px; height: 15px;
   margin-left: 4px;
-  background: #58eb04;
+  background: rgb(var(--c-neon));
   box-shadow: 0 0 10px rgba(88, 235, 4, 0.8);
   animation: caret-blink 1.15s steps(1) infinite;
 }
@@ -371,7 +481,7 @@ body {
   font-size: 10px;
   letter-spacing: 0.15em;
   text-transform: uppercase;
-  color: #7f8ea3;
+  color: rgb(var(--c-steel-500));
   white-space: nowrap;
 }
 
@@ -399,7 +509,7 @@ body {
   border: 1px solid rgba(88, 235, 4, 0.26);
   background: linear-gradient(150deg, rgba(26, 36, 46, 0.97), rgba(12, 18, 24, 0.97));
   padding: 10px 12px;
-  color: #b6c2d2;
+  color: rgb(var(--c-steel-300));
   font-size: 12px;
   line-height: 1.7;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 16px 32px rgba(0, 0, 0, 0.35);
@@ -439,7 +549,7 @@ body {
 }
 .code-row:hover { background: rgba(88, 235, 4, 0.055); }
 .code-row[data-active='true'] { background: rgba(88, 235, 4, 0.1); }
-.code-row[data-active='true'] .code-no { color: #97f75e; }
+.code-row[data-active='true'] .code-no { color: rgb(var(--c-neon-soft)); }
 .code-row[data-dim='true'] .code-text { opacity: 0.4; }
 .code-no {
   flex: 0 0 38px;
@@ -448,7 +558,7 @@ body {
   font-family: 'JetBrains Mono', Consolas, monospace;
   font-size: 11px;
   line-height: 1.7;
-  color: #475569;
+  color: rgb(var(--c-steel-600));
   user-select: none;
 }
 .code-tone {
@@ -466,7 +576,7 @@ body {
   font-size: 12.5px;
   line-height: 1.72;
   white-space: pre;
-  color: #b6c2d2;
+  color: rgb(var(--c-steel-300));
   transition: opacity 0.16s ease;
 }
 
@@ -516,7 +626,7 @@ body {
   font-family: 'JetBrains Mono', Consolas, monospace;
   font-size: 12px;
   line-height: 1.8;
-  color: #97f75e;
+  color: rgb(var(--c-neon-soft));
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -524,7 +634,7 @@ body {
   display: inline-block;
   width: 7px; height: 12px;
   vertical-align: -2px;
-  background: #58eb04;
+  background: rgb(var(--c-neon));
   animation: caret-blink 1s steps(1) infinite;
 }
 
@@ -585,3 +695,82 @@ body {
   .hero-ghost { display: none; }
   .panel-head { padding-left: 16px; padding-right: 16px; }
 }
+
+/* ── 专升本专栏 / 排行榜 / 个人中心：瑞士式网格 + 紧凑数据条 ── */
+.zsb-hero {
+  background: linear-gradient(128deg, rgb(var(--c-neon) / 0.10), transparent 48%),
+              linear-gradient(320deg, rgb(var(--c-learn) / 0.08), transparent 52%);
+  border: 1px solid rgb(var(--c-neon) / 0.28);
+}
+.checkin-day {
+  display: grid; place-items: center;
+  height: 32px; border-radius: 8px;
+  border: 1px solid rgb(var(--c-ink-700) / 0.8);
+  background: rgb(var(--c-ink-800) / 0.55);
+  color: rgb(var(--c-text-secondary));
+  font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.checkin-day[data-on='true'] {
+  border-color: rgb(var(--c-neon) / 0.65);
+  background: rgb(var(--c-neon) / 0.18);
+  color: rgb(var(--c-neon));
+  font-weight: 700;
+}
+.rank-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--panel-line);
+  transition: background 0.2s ease;
+}
+.rank-row:last-child { border-bottom: 0; }
+.rank-row[data-me='true'] {
+  background: rgb(var(--c-neon) / 0.10);
+  box-shadow: inset 3px 0 0 rgb(var(--c-neon));
+}
+.rank-no {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 15px; font-variant-numeric: tabular-nums;
+  color: rgb(var(--c-text-secondary));
+}
+.rank-no[data-top='true'] { color: rgb(var(--c-challenge)); font-weight: 800; }
+.rank-bar {
+  height: 4px; border-radius: 2px;
+  background: rgb(var(--c-neon) / 0.55);
+  min-width: 2px;
+}
+.profile-field {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 12px 14px; border-radius: 10px;
+  border: 1px solid var(--panel-line);
+  background: rgb(var(--c-ink-800) / 0.30);
+}
+.profile-label {
+  font-size: 11px; letter-spacing: 0.12em;
+  color: rgb(var(--c-text-secondary));
+}
+.profile-value {
+  font-size: 14px; font-weight: 600;
+  color: rgb(var(--c-text-primary));
+  word-break: break-all;
+}
+.theme-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  border-radius: 999px; padding: 6px 10px;
+  border: 1px solid rgb(var(--c-ink-700) / 0.9);
+  color: rgb(var(--c-text-secondary));
+  font-size: 12px; font-weight: 600;
+  transition: all 0.2s ease;
+}
+.theme-toggle:hover { color: rgb(var(--c-neon)); border-color: rgb(var(--c-neon) / 0.5); }
+
+/* 可读性下限：Astryx 字阶 + 组件小字工具类统一抬高，避免密集界面里出现 10~11px 细字。 */
+.text-\[10px\] { font-size: 12px !important; }
+.text-\[11px\] { font-size: 12.5px !important; }
+.text-\[12px\] { font-size: 13px !important; }
+.text-xs { font-size: 13.5px !important; }
+.text-sm { font-size: 15px !important; }
+.eyebrow, .brand-sub, .profile-label { font-size: 12.5px !important; }
+.cat-bubble { font-size: 13px !important; }
