@@ -83,7 +83,7 @@ def seed(url: str) -> None:
                     is_correct=ok, time_spent_seconds=rng.randint(12, 75) + i,
                 ))
             practice.correct_count = correct
-            practice.accuracy = round(correct / len(pool) * 100, 1)
+            practice.accuracy = round(correct / len(pool), 4)
 
             db.add(LearningRecord(
                 id=uid(), user_id=user.id, record_type="knowledge",
@@ -113,7 +113,7 @@ def seed(url: str) -> None:
                     score_obtained=5 if ok else 0,
                 ))
             exam.correct_count = exam_correct
-            exam.accuracy = round(exam_correct / len(exam_pool) * 100, 1)
+            exam.accuracy = round(exam_correct / len(exam_pool), 4)
             exam.obtained_score = exam_correct * 5
             made += 1
         db.commit()

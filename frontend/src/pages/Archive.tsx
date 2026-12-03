@@ -17,6 +17,12 @@ type Pending =
   | { kind: 'practice' | 'exam'; scope: 'all'; count: number }
   | { kind: 'practice' | 'exam'; scope: 'one'; id: string; label: string; summary: string }
 
+/* 兼容两种历史数据量纲：新数据是 0~1 的比例，早期演示数据存的是 0~100 的百分数 */
+const toPct = (v?: number | null) => {
+  const n = Number(v || 0)
+  return n > 1 ? n : n * 100
+}
+
 export default function Archive() {
   const toast = useToast()
   const navigate = useNavigate()
@@ -147,7 +153,7 @@ export default function Archive() {
             <div className="mt-4 grid grid-cols-2 gap-2">
               <div className="rounded-lg border border-ink-700/60 bg-ink-900/40 px-3 py-2.5">
                 <div className="text-[11px] text-steel-500">最佳单次</div>
-                <div className="mt-1 font-mono text-lg font-semibold text-challenge">{Math.round(practiceStats.best * 100)}%</div>
+                <div className="mt-1 font-mono text-lg font-semibold text-challenge">{Math.round(toPct(practiceStats.best))}%</div>
               </div>
               <div className="rounded-lg border border-ink-700/60 bg-ink-900/40 px-3 py-2.5">
                 <div className="text-[11px] text-steel-500">累计作答</div>
@@ -173,12 +179,12 @@ export default function Archive() {
                     <div className="pointer-events-none absolute inset-x-0 top-0 border-t border-dashed border-ink-700/35" />
                     <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-ink-700/45" />
                     {recentBars.map((h) => {
-                      const acc = Math.round((h.accuracy || 0) * 100)
+                      const acc = Math.round(toPct(h.accuracy))
                       return (
                         <div key={h.id} title={`${new Date(h.submitted_at).toLocaleDateString('zh-CN')} · ${acc}%`}
                           className="group relative flex h-full w-full max-w-[56px] items-end">
                           <div className={`relative w-full rounded-t transition-all ${acc >= 70 ? 'bg-gradient-to-t from-neon/35 to-neon' : 'bg-gradient-to-t from-danger/25 to-danger/80'}`}
-                            style={{ height: `${Math.max(4, acc)}%`, animation: 'grow-bar .5s ease both' }}>
+                            style={{ height: `${Math.max(4, Math.min(100, acc))}%`, animation: 'grow-bar .5s ease both' }}>
                             <span className={`absolute inset-x-0 -top-5 text-center font-mono text-[10px] transition ${recentBars.length <= 4 ? 'text-steel-300' : 'text-steel-500 opacity-0 group-hover:opacity-100'}`}>{acc}%</span>
                           </div>
                         </div>
@@ -219,7 +225,7 @@ export default function Archive() {
           {history.length ? (
             <div className="divide-y divide-ink-700/40">
               {history.map((h) => {
-                const acc = Math.round((h.accuracy || 0) * 100)
+                const acc = Math.round(toPct(h.accuracy))
                 const date = new Date(h.submitted_at)
                 const tone = acc >= 90 ? 'text-neon border-neon/30 bg-neon/10'
                   : acc >= 70 ? 'text-progress border-progress/30 bg-progress/10'
@@ -270,7 +276,7 @@ export default function Archive() {
       )}
 
       {tab === 'exams' && (
-        <Panel title="考试记录" hint={`${examHistory.length} 场 · 最佳正确率 ${Math.round(examStats.best * 100)}%`}
+        <Panel title="考试记录" hint={`${examHistory.length} 场 · 最佳正确率 ${Math.round(toPct(examStats.best))}%`}
           action={examHistory.length ? (
             <button className="inline-flex items-center gap-1.5 rounded-lg border border-danger/30 bg-danger/[0.06] px-3 py-1.5 text-xs text-danger-soft transition hover:bg-danger/15"
               onClick={() => setPending({ kind: 'exam', scope: 'all', count: examHistory.length })}>
@@ -280,7 +286,7 @@ export default function Archive() {
           {examHistory.length ? (
             <div className="divide-y divide-ink-700/40">
               {examHistory.map((h) => {
-                const acc = Math.round((h.accuracy || 0) * 100)
+                const acc = Math.round(toPct(h.accuracy))
                 return (
                   <div key={h.id} className="flex flex-wrap items-center gap-4 py-4 first:pt-0 last:pb-0">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-challenge/30 bg-challenge/10 text-challenge">

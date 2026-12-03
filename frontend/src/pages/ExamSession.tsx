@@ -6,10 +6,12 @@ import { aiApi, examsApi } from '../api/client'
 import { Panel, ProgressBar, useToast } from '../components/Layout'
 import CodeAnswerWorkspace from '../components/CodeAnswerWorkspace'
 import type { ExamQuestion } from '../types'
+import { useAppTheme } from '../theme'
 
 const isCodeQuestion = (q: ExamQuestion) => q.question_type === '编程题' || q.question_type === '代码补全题'
 
 export default function ExamSession() {
+  const { isDark } = useAppTheme()
   const { id } = useParams()
   const navigate = useNavigate()
   const toast = useToast()
@@ -236,7 +238,7 @@ export default function ExamSession() {
           <Panel title={`第 ${index + 1} 题 / ${questions.length}`} action={<span className="tag">{q.question_type}</span>}>
             <div className="mb-4 whitespace-pre-wrap text-sm leading-7 text-text-primary">{q.question_content}</div>
             {q.code_content && (
-              <Highlight theme={themes.vsDark} code={q.code_content.trim()} language="c">
+              <Highlight theme={isDark ? themes.vsDark : themes.vsLight} code={q.code_content.trim()} language="c">
                 {({ className, style, tokens, getLineProps, getTokenProps }) => (
                   <pre className={`${className} code-block mb-5`} style={{ ...style, background: 'transparent' }}>
                     {tokens.map((line, i) => (

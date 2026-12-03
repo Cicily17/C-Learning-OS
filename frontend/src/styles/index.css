@@ -3,6 +3,17 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Tailwind 的渐变工具类依赖 preflight 里初始化的 --tw-* 变量。
+   本项目为保留 Astryx 按钮样式关闭了 preflight，这里补上渐变所需的三项，
+   否则 from / via / to 组合出来的 background-image 会整条失效。 */
+*,
+::before,
+::after {
+  --tw-gradient-from-position: 0%;
+  --tw-gradient-via-position: 50%;
+  --tw-gradient-to-position: 100%;
+}
+
 /* ── 主题令牌：颜色以 RGB 通道保存，Tailwind 用 rgb(var(--c-x) / <alpha-value>) 消费。
    夜间为默认；日间不是简单反色，而是重新分配对比度与强调色的明度。 */
 :root,
@@ -51,8 +62,29 @@
   --glow-c: rgba(167, 139, 250, 0.06);
   --shadow: rgba(0, 0, 0, 0.34);
   --code-bg: #0b1017;
+  --code-bg-deep: #04100b;
+  --code-head: rgba(10, 17, 22, 0.92);
   --line: rgba(58, 71, 87, 0.62);
   --line-strong: rgba(88, 235, 4, 0.28);
+  --surface-raised: rgba(21, 28, 38, 0.80);
+  --surface-inset: rgba(7, 11, 15, 0.45);
+  --hero-a: rgba(20, 28, 37, 0.96);
+  --hero-b: rgba(9, 13, 18, 0.98);
+  --hero-line: rgba(88, 235, 4, 0.18);
+  --hero-grid: rgba(88, 235, 4, 0.05);
+  --hero-shadow: rgba(0, 0, 0, 0.45);
+  --map-a: #0a1118;
+  --map-b: #0c141c;
+  --map-c: #080d12;
+  --dialog-a: #1a232e;
+  --dialog-b: #0d1319;
+  --bubble-a: rgba(26, 36, 46, 0.97);
+  --bubble-b: rgba(12, 18, 24, 0.97);
+  --bubble-tail: #141d26;
+  --brand-a: rgba(9, 14, 19, 0.94);
+  --brand-b: rgba(10, 15, 21, 0.95);
+  --inset-shadow: rgba(0, 0, 0, 0.45);
+  --node-label-hover: #f4f8fc;
 }
 
 :root[data-mode='light'] {
@@ -100,8 +132,29 @@
   --glow-c: rgba(109, 40, 217, 0.05);
   --shadow: rgba(15, 23, 42, 0.09);
   --code-bg: #f1f5f9;
+  --code-bg-deep: #f3f7fb;
+  --code-head: rgba(233, 240, 247, 0.96);
   --line: rgba(148, 163, 184, 0.55);
   --line-strong: rgba(27, 122, 0, 0.30);
+  --surface-raised: rgba(255, 255, 255, 0.92);
+  --surface-inset: rgba(226, 232, 240, 0.55);
+  --hero-a: rgba(255, 255, 255, 0.97);
+  --hero-b: rgba(242, 247, 243, 0.98);
+  --hero-line: rgba(27, 122, 0, 0.22);
+  --hero-grid: rgba(27, 122, 0, 0.07);
+  --hero-shadow: rgba(15, 23, 42, 0.10);
+  --map-a: #ffffff;
+  --map-b: #f7fafc;
+  --map-c: #eef3f8;
+  --dialog-a: #ffffff;
+  --dialog-b: #f4f7fa;
+  --bubble-a: #ffffff;
+  --bubble-b: #f4f9f5;
+  --bubble-tail: #ffffff;
+  --brand-a: rgba(240, 248, 241, 0.96);
+  --brand-b: rgba(255, 255, 255, 0.98);
+  --inset-shadow: rgba(15, 23, 42, 0.08);
+  --node-label-hover: #0c1424;
 }
 
 /* Astryx 字阶覆写：只调整 defineTheme 的 base/ratio 结果令牌，不散落硬编码字号。
@@ -265,13 +318,13 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
   /* IDE 代码区：深邃背景 + 等宽字体 */
   .code-block {
     @apply overflow-x-auto rounded-xl border border-ink-700/80 bg-[var(--code-bg)] p-4 font-mono text-sm leading-6 text-steel-300;
-    box-shadow: inset 0 0 30px rgba(0,0,0,0.4);
+    box-shadow: inset 0 0 30px var(--inset-shadow);
   }
 
   /* 科技感渐变进度条（非 Astryx ProgressBar 的轻量场景） */
   .progress-track {
     @apply h-1.5 overflow-hidden rounded-full bg-ink-800;
-    box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+    box-shadow: inset 0 1px 2px var(--inset-shadow);
   }
   .progress-fill {
     @apply h-full rounded-full transition-all duration-500;
@@ -302,7 +355,7 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
   .metric {
     @apply relative flex flex-col gap-1.5 px-5 py-4;
   }
-  .metric + .metric { border-left: 1px solid rgba(58, 71, 87, 0.5); }
+  .metric + .metric { border-left: 1px solid var(--line); }
   .metric-label { @apply text-xs text-steel-500; }
   .metric-value { @apply font-mono text-2xl font-semibold leading-none tracking-tight text-text-primary; }
 
@@ -332,20 +385,20 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
 .hero-shell {
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(88, 235, 4, 0.18);
+  border: 1px solid var(--hero-line);
   border-radius: 22px;
   background:
-    radial-gradient(900px 380px at 8% -30%, rgba(88, 235, 4, 0.18), transparent 62%),
-    radial-gradient(700px 340px at 92% 0%, rgba(56, 189, 248, 0.13), transparent 60%),
-    linear-gradient(150deg, rgba(20, 28, 37, 0.96), rgba(9, 13, 18, 0.98));
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    radial-gradient(900px 380px at 8% -30%, var(--glow-a), transparent 62%),
+    radial-gradient(700px 340px at 92% 0%, var(--glow-b), transparent 60%),
+    linear-gradient(150deg, var(--hero-a), var(--hero-b));
+  box-shadow: 0 30px 70px var(--hero-shadow), inset 0 1px 0 rgb(var(--c-text-primary) / 0.04);
 }
 .hero-shell::before {
   content: '';
   position: absolute; inset: 0;
   background-image:
-    linear-gradient(rgba(88, 235, 4, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(88, 235, 4, 0.05) 1px, transparent 1px);
+    linear-gradient(var(--hero-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--hero-grid) 1px, transparent 1px);
   background-size: 42px 42px;
   mask-image: radial-gradient(ellipse at 30% 10%, black 0%, transparent 72%);
   pointer-events: none;
@@ -354,8 +407,8 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
   content: '';
   position: absolute; right: -80px; top: -120px;
   width: 420px; height: 420px; border-radius: 50%;
-  border: 1px solid rgba(88, 235, 4, 0.16);
-  box-shadow: 0 0 0 34px rgba(88, 235, 4, 0.025), 0 0 0 70px rgba(56, 189, 248, 0.018);
+  border: 1px solid var(--hero-line);
+  box-shadow: 0 0 0 34px rgb(var(--c-neon) / 0.025), 0 0 0 70px rgb(var(--c-learn) / 0.018);
   pointer-events: none;
 }
 .hero-ghost {
@@ -363,7 +416,7 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
   font-family: 'JetBrains Mono', Consolas, monospace;
   font-size: 190px; font-weight: 700; line-height: 1;
   letter-spacing: -0.08em;
-  color: rgba(88, 235, 4, 0.045);
+  color: rgb(var(--c-neon) / 0.06);
   pointer-events: none;
   user-select: none;
 }
@@ -385,18 +438,18 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
   position: relative;
   overflow: hidden;
   border-radius: 22px;
-  border: 1px solid rgba(88, 235, 4, 0.16);
+  border: 1px solid rgb(var(--c-neon) / 0.18);
   background:
-    radial-gradient(800px 420px at 70% 6%, rgba(255, 170, 54, 0.09), transparent 60%),
-    radial-gradient(900px 460px at 10% 92%, rgba(56, 189, 248, 0.1), transparent 62%),
-    linear-gradient(165deg, #0a1118 0%, #0c141c 48%, #080d12 100%);
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+    radial-gradient(800px 420px at 70% 6%, rgb(var(--c-challenge) / 0.09), transparent 60%),
+    radial-gradient(900px 460px at 10% 92%, rgb(var(--c-learn) / 0.10), transparent 62%),
+    linear-gradient(165deg, var(--map-a) 0%, var(--map-b) 48%, var(--map-c) 100%);
+  box-shadow: 0 28px 64px var(--hero-shadow), inset 0 1px 0 rgb(var(--c-text-primary) / 0.035);
 }
 .map-shell::after {
   content: '';
   position: absolute; inset: 0;
   pointer-events: none;
-  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 4px);
+  background: repeating-linear-gradient(0deg, rgb(var(--c-text-primary) / 0.022) 0 1px, transparent 1px 4px);
   opacity: 0.5;
   mix-blend-mode: overlay;
 }
@@ -408,7 +461,7 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
 .map-node:focus-visible .node-focus { opacity: 1; }
 .map-node .node-focus { opacity: 0; transition: opacity 0.2s ease; }
 .map-node .node-label { transition: fill 0.2s ease; }
-.map-node:hover .node-label { fill: #f4f8fc; }
+.map-node:hover .node-label { fill: var(--node-label-hover); }
 .map-pulse {
   transform-box: fill-box; transform-origin: center;
   animation: map-pulse 2.8s ease-in-out infinite;
@@ -427,16 +480,16 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
   flex-shrink: 0;
   overflow: hidden;
   isolation: isolate;
-  background: radial-gradient(120% 120% at 28% 0%, rgba(88, 235, 4, 0.2), rgba(9, 14, 19, 0.94) 72%);
-  border: 1px solid rgba(88, 235, 4, 0.38);
-  box-shadow: inset 0 0 16px rgba(88, 235, 4, 0.12), 0 0 20px rgba(88, 235, 4, 0.12);
+  background: radial-gradient(120% 120% at 28% 0%, rgb(var(--c-neon) / 0.18), var(--brand-a) 72%);
+  border: 1px solid rgb(var(--c-neon) / 0.38);
+  box-shadow: inset 0 0 16px rgb(var(--c-neon) / 0.12), 0 0 20px rgb(var(--c-neon) / 0.12);
 }
 .brand-mark::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 2;
-  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 3px);
+  background: repeating-linear-gradient(0deg, rgb(var(--c-text-primary) / 0.06) 0 1px, transparent 1px 3px);
   opacity: 0.4;
   pointer-events: none;
 }
@@ -491,9 +544,9 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
   flex-shrink: 0;
   overflow: hidden;
   border-radius: 32%;
-  background: radial-gradient(120% 120% at 30% 0%, rgba(88, 235, 4, 0.18), rgba(10, 15, 21, 0.95));
-  border: 1px solid rgba(88, 235, 4, 0.32);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 0 14px rgba(88, 235, 4, 0.14);
+  background: radial-gradient(120% 120% at 30% 0%, rgb(var(--c-neon) / 0.16), var(--brand-b));
+  border: 1px solid rgb(var(--c-neon) / 0.32);
+  box-shadow: 0 0 0 1px var(--inset-shadow), 0 0 14px rgb(var(--c-neon) / 0.14);
 }
 .cat-avatar img { image-rendering: pixelated; }
 
@@ -506,19 +559,19 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
 .cat-bubble {
   position: relative;
   border-radius: 14px;
-  border: 1px solid rgba(88, 235, 4, 0.26);
-  background: linear-gradient(150deg, rgba(26, 36, 46, 0.97), rgba(12, 18, 24, 0.97));
+  border: 1px solid rgb(var(--c-neon) / 0.26);
+  background: linear-gradient(150deg, var(--bubble-a), var(--bubble-b));
   padding: 10px 12px;
-  color: rgb(var(--c-steel-300));
+  color: rgb(var(--c-text-secondary));
   font-size: 12px;
   line-height: 1.7;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 16px 32px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 0 rgb(var(--c-text-primary) / 0.04), 0 16px 32px var(--shadow);
 }
 .cat-bubble-tail {
   position: absolute;
   bottom: 10px;
   width: 10px; height: 10px;
-  background: #141d26;
+  background: var(--bubble-tail);
   border: 1px solid rgba(88, 235, 4, 0.26);
   transform: rotate(45deg);
 }
@@ -527,16 +580,16 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
 
 /* ---------- 代码逐行拆解 ---------- */
 .analyzer-shell {
-  border: 1px solid rgba(42, 53, 67, 0.7);
+  border: 1px solid var(--panel-line);
   border-radius: 16px;
   overflow: hidden;
-  background: linear-gradient(160deg, rgba(12, 18, 25, 0.72), rgba(8, 13, 18, 0.82));
+  background: linear-gradient(160deg, var(--panel-b), var(--panel-c));
 }
 .code-pane {
   overflow: auto;
   background:
-    radial-gradient(620px 260px at 0% 0%, rgba(88, 235, 4, 0.05), transparent 62%),
-    #050e0a;
+    radial-gradient(620px 260px at 0% 0%, rgb(var(--c-neon) / 0.06), transparent 62%),
+    var(--code-bg-deep);
 }
 .code-row {
   display: flex;
@@ -584,16 +637,16 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
   position: relative;
   cursor: pointer;
   border-radius: 12px;
-  border: 1px solid rgba(42, 53, 67, 0.62);
-  background: linear-gradient(160deg, rgba(21, 28, 38, 0.78), rgba(11, 16, 22, 0.62));
+  border: 1px solid var(--panel-line);
+  background: linear-gradient(160deg, var(--surface-raised), var(--panel-c));
   padding: 10px 13px 11px 15px;
   transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
 }
-.insight-card:hover { border-color: rgba(88, 235, 4, 0.3); }
+.insight-card:hover { border-color: rgb(var(--c-neon) / 0.3); }
 .insight-card[data-active='true'] {
-  border-color: rgba(88, 235, 4, 0.5);
-  background: linear-gradient(160deg, rgba(88, 235, 4, 0.09), rgba(11, 16, 22, 0.72));
-  box-shadow: 0 0 0 1px rgba(88, 235, 4, 0.12), 0 14px 30px rgba(0, 0, 0, 0.32);
+  border-color: rgb(var(--c-neon) / 0.5);
+  background: linear-gradient(160deg, rgb(var(--c-neon) / 0.10), var(--panel-c));
+  box-shadow: 0 0 0 1px rgb(var(--c-neon) / 0.12), 0 14px 30px var(--shadow);
 }
 .insight-bar {
   position: absolute;
@@ -607,17 +660,17 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
 .term-window {
   overflow: hidden;
   border-radius: 12px;
-  border: 1px solid rgba(42, 53, 67, 0.85);
-  background: #04100b;
-  box-shadow: inset 0 0 34px rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--panel-line);
+  background: var(--code-bg-deep);
+  box-shadow: inset 0 0 34px var(--inset-shadow);
 }
 .term-head {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 7px 10px;
-  border-bottom: 1px solid rgba(42, 53, 67, 0.7);
-  background: rgba(10, 17, 22, 0.92);
+  border-bottom: 1px solid var(--panel-line);
+  background: var(--code-head);
 }
 .term-dot { width: 8px; height: 8px; border-radius: 50%; }
 .term-body {
@@ -643,7 +696,7 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
   position: absolute;
   left: 9px; top: 18px; bottom: -8px;
   width: 1px;
-  background: linear-gradient(to bottom, rgba(88, 235, 4, 0.35), rgba(42, 53, 67, 0.28));
+  background: linear-gradient(to bottom, rgb(var(--c-neon) / 0.35), var(--line));
 }
 
 /* ---------- 弹窗 ---------- */
@@ -658,9 +711,9 @@ h1, h2, h3, h4 { letter-spacing: -0.02em; }
 .dialog-card {
   width: 100%; max-width: 460px;
   border-radius: 18px;
-  border: 1px solid rgba(255, 91, 100, 0.32);
-  background: linear-gradient(160deg, #1a232e, #0d1319);
-  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.6);
+  border: 1px solid rgb(var(--c-danger) / 0.32);
+  background: linear-gradient(160deg, var(--dialog-a), var(--dialog-b));
+  box-shadow: 0 40px 90px var(--hero-shadow);
   animation: dialog-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 

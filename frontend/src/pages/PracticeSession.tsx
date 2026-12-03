@@ -10,10 +10,12 @@ import { AnswerText } from '../components/AnswerText'
 import { Panel, ProgressBar, useToast } from '../components/Layout'
 import CodeAnswerWorkspace from '../components/CodeAnswerWorkspace'
 import type { Question } from '../types'
+import { useAppTheme } from '../theme'
 
 const isCodeQuestion = (q: Question) => q.question_type === '编程题' || q.question_type === '代码补全题'
 
 export default function PracticeSession() {
+  const { isDark } = useAppTheme()
   const { id } = useParams()
   const navigate = useNavigate()
   const toast = useToast()
@@ -261,7 +263,7 @@ export default function PracticeSession() {
             <div className="mb-4 whitespace-pre-wrap text-sm leading-7 text-text-primary">{q.question_content}</div>
             {q.code_content && (
               <div className="mb-5">
-                <Highlight theme={themes.vsDark} code={q.code_content.trim()} language="c">
+                <Highlight theme={isDark ? themes.vsDark : themes.vsLight} code={q.code_content.trim()} language="c">
                   {({ className, style, tokens, getLineProps, getTokenProps }) => (
                     <pre className={`${className} code-block`} style={{ ...style, background: 'transparent' }}>
                       {tokens.map((line, i) => (

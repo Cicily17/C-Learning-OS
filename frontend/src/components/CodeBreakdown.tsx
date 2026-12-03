@@ -13,6 +13,7 @@ import {
 import { analyzeCode, type LineInsight, type InsightTone } from '../lib/codeAnalysis'
 import { CatAvatar, MascotMark } from './Brand'
 import { useToast } from './Layout'
+import { useAppTheme } from '../theme'
 
 const TONE: Record<InsightTone, { label: string; color: string; chip: string }> = {
   pre: { label: '预处理', color: '#a78bfa', chip: 'border-ai/30 bg-ai/10 text-ai' },
@@ -29,6 +30,22 @@ const TONE: Record<InsightTone, { label: string; color: string; chip: string }> 
   call: { label: '函数调用', color: '#38bdf8', chip: 'border-learn/30 bg-learn/10 text-learn' },
 }
 
+/* 日间用更深一档的语义色，保证在白底上的对比度 */
+const TONE_LIGHT: Record<InsightTone, { label: string; color: string; chip: string }> = {
+  pre: { label: '预处理', color: '#6d28d9', chip: 'border-ai/30 bg-ai/10 text-ai' },
+  entry: { label: '程序入口', color: '#1b7a00', chip: 'border-neon/30 bg-neon/10 text-neon' },
+  declare: { label: '变量声明', color: '#02699c', chip: 'border-learn/30 bg-learn/10 text-learn' },
+  io: { label: '输入输出', color: '#b45309', chip: 'border-challenge/30 bg-challenge/10 text-challenge' },
+  flow: { label: '流程控制', color: '#0f766e', chip: 'border-progress/30 bg-progress/10 text-progress' },
+  return: { label: '函数返回', color: '#1b7a00', chip: 'border-neon/30 bg-neon/10 text-neon' },
+  memory: { label: '内存管理', color: '#b42318', chip: 'border-danger/30 bg-danger/10 text-danger' },
+  type: { label: '类型定义', color: '#6d28d9', chip: 'border-ai/30 bg-ai/10 text-ai' },
+  shell: { label: '终端命令', color: '#475569', chip: 'border-ink-600/60 bg-ink-800/60 text-steel-400' },
+  comment: { label: '注释', color: '#64748b', chip: 'border-ink-600/50 bg-ink-900/60 text-steel-500' },
+  block: { label: '代码块', color: '#64748b', chip: 'border-ink-600/50 bg-ink-900/60 text-steel-500' },
+  call: { label: '函数调用', color: '#02699c', chip: 'border-learn/30 bg-learn/10 text-learn' },
+}
+
 const TRIVIAL: InsightTone[] = ['pre', 'comment', 'block']
 
 type View = 'lines' | 'flow' | 'pitfalls'
@@ -42,6 +59,8 @@ export function CodeBreakdown({
   name: string
 }) {
   const toast = useToast()
+  const { isDark } = useAppTheme()
+  const palette = isDark ? TONE : TONE_LIGHT
   const [idx, setIdx] = useState(0)
   const [view, setView] = useState<View>('lines')
   const [focusOnly, setFocusOnly] = useState(false)
@@ -210,7 +229,7 @@ export function CodeBreakdown({
             {/* 代码区 */}
             <div className="flex min-h-0 flex-col border-b border-ink-700/60 p-3 lg:border-b-0 lg:border-r">
               <div className="code-pane max-h-[520px] rounded-xl border border-ink-700/70">
-                <Highlight theme={themes.vsDark} code={code.replace(/\s+$/, '')} language="c">
+                <Highlight theme={isDark ? themes.vsDark : themes.vsLight} code={code.replace(/\s+$/, '')} language="c">
                   {({ tokens, getTokenProps }) => (
                     <div className="py-2">
                       {tokens.map((line, i) => {
@@ -232,7 +251,7 @@ export function CodeBreakdown({
                             }}
                           >
                             <span className="code-no">{no}</span>
-                            <span className="code-tone" style={{ background: ins ? TONE[ins.tone].color : 'transparent' }} />
+                            <span className="code-tone" style={{ background: ins ? palette[ins.tone].color : 'transparent' }} />
                             <span className="code-text">
                               {line.length === 0
                                 ? '\u00a0'
@@ -249,7 +268,7 @@ export function CodeBreakdown({
                 <span className="font-mono text-[10px] tracking-[0.14em] text-steel-600">LEGEND</span>
                 {usedTones.map((t) => (
                   <span key={t} className="inline-flex items-center gap-1 text-[10px] text-steel-500">
-                    <span className="h-1.5 w-1.5 rounded-sm" style={{ background: TONE[t].color }} />
+                    <span className="h-1.5 w-1.5 rounded-sm" style={{ background: palette[t].color }} />
                     {TONE[t].label}
                   </span>
                 ))}
@@ -257,7 +276,7 @@ export function CodeBreakdown({
               </div>
 
               {/* 左侧紧凑输出预览：看代码的同时就能看到它会打印什么 */}
-              <div className="mt-3 flex min-h-[110px] flex-1 flex-col rounded-xl border border-ink-700/60 bg-[#04100b] px-3 py-2">
+              <div className="mt-3 flex min-h-[110px] flex-1 flex-col rounded-xl border border-ink-700/60 bg-[var(--code-bg-deep)] px-3 py-2">
                 <div className="flex items-center gap-1.5 text-[10px] text-steel-500">
                   <Terminal size={10} className="text-neon/70" /> 预期输出 · STDOUT
                 </div>
@@ -268,7 +287,7 @@ export function CodeBreakdown({
             </div>
 
             {/* 讲解区 */}
-            <div className="max-h-[620px] overflow-y-auto bg-[#0a1017]/60 p-3">
+            <div className="max-h-[620px] overflow-y-auto bg-[var(--surface-inset)] p-3">
               {shownLines.length === 0 && (
                 <div className="flex flex-col items-center gap-3 py-12 text-center">
                   <CatAvatar size={40} />
@@ -277,7 +296,7 @@ export function CodeBreakdown({
               )}
               <div className="space-y-2">
                 {shownLines.map((l) => {
-                  const meta = TONE[l.tone]
+                  const meta = palette[l.tone]
                   return (
                     <div
                       key={l.no}
@@ -324,7 +343,7 @@ export function CodeBreakdown({
               <ol className="mt-3">
                 {analysis.flow.map((f, i) => (
                   <li key={`${f.no}-${i}`} className="flow-node relative flex gap-3 pb-3">
-                    <span className="relative z-10 mt-0.5 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-neon/40 bg-[#0b1319] font-mono text-[10px] text-neon">
+                    <span className="relative z-10 mt-0.5 flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-full border border-neon/40 bg-[var(--code-bg)] font-mono text-[10px] text-neon">
                       {i + 1}
                     </span>
                     <div className="min-w-0">

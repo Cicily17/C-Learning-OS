@@ -8,6 +8,7 @@ import { Heading } from '@astryxdesign/core/Heading'
 import { Button } from '@astryxdesign/core/Button'
 import { gameApi } from '../api/client'
 import { EmptyState, PageHeader, Panel, ProgressBar, useToast } from '../components/Layout'
+import { useAppTheme } from '../theme'
 import type { GameChapter, GameLevel } from '../types'
 
 /* ---------- 地图几何 ---------- */
@@ -24,6 +25,90 @@ const NODE_STATE: Record<string, { stroke: string; fill: string; text: string; l
   open: { stroke: '#58EB04', fill: 'rgba(88,235,4,0.11)', text: '#C6FF9B', label: '#D9FFC2', soft: 'rgba(88,235,4,0.18)' },
   locked: { stroke: '#33445A', fill: 'rgba(23,32,42,0.88)', text: '#7C8FA3', label: '#74879B', soft: 'rgba(51,68,90,0.12)' },
 }
+
+/* 白天/夜间两套地图配色：夜间是霓虹暗场景，日间改用浅底色 + 深色描边，
+   避免切到日间后整块仍是黑屏（同一套结构，只是色值分主题）。 */
+const MAP_TONES: Record<'dark' | 'light', Record<string, { stroke: string; fill: string; text: string; label: string; soft: string }>> = {
+  dark: NODE_STATE,
+  light: {
+    passed: { stroke: '#B45309', fill: 'rgba(180,83,9,0.12)', text: '#7C2D12', label: '#78350F', soft: 'rgba(180,83,9,0.14)' },
+    open: { stroke: '#15803D', fill: 'rgba(21,128,61,0.12)', text: '#14532D', label: '#14532D', soft: 'rgba(21,128,61,0.14)' },
+    locked: { stroke: '#64748B', fill: 'rgba(241,245,249,0.96)', text: '#475569', label: '#475569', soft: 'rgba(100,116,139,0.12)' },
+  },
+}
+
+const MAP_SKIN = {
+  dark: {
+    bg: ['#0b141c', '#0a1118', '#070c11'],
+    coreFill: 'rgba(8,13,18,0.9)',
+    coreText: 'rgba(88,235,4,0.32)',
+    coreSub: 'rgba(148,163,184,0.4)',
+    innerFill: 'rgba(8,13,18,0.72)',
+    focus: '#E8EDF4',
+    badgeFill: '#0b1017',
+    lockStroke: '#3A4B5F',
+    lockIcon: '#5E7085',
+    chipFill: '#08110A',
+    chipText: '#8CF05A',
+    selectedLabel: '#F4F8FC',
+    subPassed: 'rgba(255,179,64,0.62)',
+    subIdle: 'rgba(100,116,139,0.78)',
+    topLabel: '#4B5B6D',
+    topSub: '#344455',
+    cityFill: '#0d1821',
+    cityStroke: 'rgba(56,189,248,0.13)',
+    pathBase: '#16212C',
+    pathLocked: '#23313F',
+    grid: 'rgba(56,189,248,0.075)',
+    dot: 'rgba(148,163,184,0.12)',
+    circuit: 'rgba(56,189,248,0.16)',
+    circuitDim: 'rgba(56,189,248,0.08)',
+    circuitDot: 'rgba(56,189,248,0.35)',
+    centerGlow: 'rgba(88,235,4,0.12)',
+    radarA: 'rgba(88,235,4,0.10)',
+    radarB: 'rgba(56,189,248,0.09)',
+    hexGlow: 'rgba(88,235,4,0.22)',
+    sunA: 'rgba(255,170,54,0.20)',
+    sunB: 'rgba(255,170,54,0.05)',
+    centerB: 'rgba(88,235,4,0)',
+    sunC: 'rgba(255,170,54,0)',
+  },
+  light: {
+    bg: ['#ffffff', '#f7fafc', '#eef3f8'],
+    coreFill: 'rgba(240,247,241,0.95)',
+    coreText: 'rgba(27,122,0,0.45)',
+    coreSub: 'rgba(71,85,105,0.55)',
+    innerFill: 'rgba(255,255,255,0.88)',
+    focus: '#0C1424',
+    badgeFill: '#FFFFFF',
+    lockStroke: '#94A3B8',
+    lockIcon: '#64748B',
+    chipFill: '#FFFFFF',
+    chipText: '#1B7A00',
+    selectedLabel: '#0C1424',
+    subPassed: 'rgba(146,64,14,0.85)',
+    subIdle: 'rgba(71,85,105,0.80)',
+    topLabel: '#475569',
+    topSub: '#64748B',
+    cityFill: '#E2E8F0',
+    cityStroke: 'rgba(71,85,105,0.35)',
+    pathBase: '#94A3B8',
+    pathLocked: '#94A3B8',
+    grid: 'rgba(100,116,139,0.22)',
+    dot: 'rgba(100,116,139,0.25)',
+    circuit: 'rgba(2,105,156,0.22)',
+    circuitDim: 'rgba(2,105,156,0.10)',
+    circuitDot: 'rgba(2,105,156,0.45)',
+    centerGlow: 'rgba(27,122,0,0.07)',
+    radarA: 'rgba(27,122,0,0.14)',
+    radarB: 'rgba(2,105,156,0.14)',
+    hexGlow: 'rgba(27,122,0,0.22)',
+    sunA: 'rgba(180,83,9,0.10)',
+    sunB: 'rgba(180,83,9,0.04)',
+    centerB: 'rgba(27,122,0,0)',
+    sunC: 'rgba(180,83,9,0)',
+  },
+} as const
 
 const hexPoints = (r: number) => Array.from({ length: 6 }, (_, i) => {
   const a = (Math.PI / 180) * (60 * i - 30)
@@ -42,6 +127,9 @@ const CITY = Array.from({ length: 32 }, (_, i) => {
 export default function GameMap() {
   const navigate = useNavigate()
   const toast = useToast()
+  const { isDark } = useAppTheme()
+  const skin = isDark ? MAP_SKIN.dark : MAP_SKIN.light
+  const tones = isDark ? MAP_TONES.dark : MAP_TONES.light
   const [map, setMap] = useState<any>(null)
   const [profile, setProfile] = useState<any>(null)
   const [selectedId, setSelectedId] = useState('')
@@ -117,9 +205,9 @@ export default function GameMap() {
               <svg viewBox="0 0 960 590" className="map-canvas min-w-[760px]" role="img" aria-label="C 语言章节闯关地图">
                 <defs>
                   <linearGradient id="mapBg" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0b141c" />
-                    <stop offset="52%" stopColor="#0a1118" />
-                    <stop offset="100%" stopColor="#070c11" />
+                    <stop offset="0%" stopColor={skin.bg[0]} />
+                    <stop offset="52%" stopColor={skin.bg[1]} />
+                    <stop offset="100%" stopColor={skin.bg[2]} />
                   </linearGradient>
                   <linearGradient id="amberGrad" x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0%" stopColor="#FFB340" />
@@ -130,13 +218,13 @@ export default function GameMap() {
                     <stop offset="100%" stopColor="#2DD4BF" />
                   </linearGradient>
                   <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="rgba(255,170,54,0.20)" />
-                    <stop offset="60%" stopColor="rgba(255,170,54,0.05)" />
-                    <stop offset="100%" stopColor="rgba(255,170,54,0)" />
+                    <stop offset="0%" stopColor={skin.sunA} />
+                    <stop offset="60%" stopColor={skin.sunB} />
+                    <stop offset="100%" stopColor={skin.sunC} />
                   </radialGradient>
                   <radialGradient id="centerGlow" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="rgba(88,235,4,0.12)" />
-                    <stop offset="100%" stopColor="rgba(88,235,4,0)" />
+                    <stop offset="0%" stopColor={skin.centerGlow} />
+                    <stop offset="100%" stopColor={skin.centerB} />
                   </radialGradient>
                   <filter id="pathGlow" x="-30%" y="-30%" width="160%" height="160%">
                     <feGaussianBlur stdDeviation="4" result="blur" />
@@ -147,10 +235,10 @@ export default function GameMap() {
                     <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
                   </filter>
                   <pattern id="mapGrid" width="32" height="32" patternUnits="userSpaceOnUse">
-                    <path d="M32 0H0V32" fill="none" stroke="rgba(56,189,248,0.075)" strokeWidth="1" />
+                    <path d="M32 0H0V32" fill="none" stroke={skin.grid} strokeWidth="1" />
                   </pattern>
                   <pattern id="mapDot" width="8" height="8" patternUnits="userSpaceOnUse">
-                    <circle cx="1" cy="1" r="0.7" fill="rgba(148,163,184,0.12)" />
+                    <circle cx="1" cy="1" r="0.7" fill={skin.dot} />
                   </pattern>
                   <mask id="mapFade">
                     <rect width="960" height="590" fill="url(#fadeGrad)" />
@@ -169,35 +257,35 @@ export default function GameMap() {
 
                 {/* 中央雷达光晕与 C 标识 */}
                 <circle cx="480" cy="305" r="172" fill="url(#centerGlow)" />
-                <circle cx="480" cy="305" r="128" fill="none" stroke="rgba(88,235,4,0.10)" strokeWidth="1" strokeDasharray="2 8" />
-                <circle cx="480" cy="305" r="96" fill="none" stroke="rgba(56,189,248,0.09)" strokeWidth="1" />
+                <circle cx="480" cy="305" r="128" fill="none" stroke={skin.radarA} strokeWidth="1" strokeDasharray="2 8" />
+                <circle cx="480" cy="305" r="96" fill="none" stroke={skin.radarB} strokeWidth="1" />
                 <g transform="translate(480,305)" opacity="0.75">
-                  <polygon points={hexPoints(30)} fill="rgba(8,13,18,0.9)" stroke="rgba(88,235,4,0.22)" strokeWidth="1.2" />
-                  <text textAnchor="middle" y="8" fontFamily="'JetBrains Mono', monospace" fontSize="24" fontWeight="700" fill="rgba(88,235,4,0.32)">C</text>
-                  <text textAnchor="middle" y="49" fontFamily="'JetBrains Mono', monospace" fontSize="9" letterSpacing="3" fill="rgba(148,163,184,0.4)">CORE</text>
+                  <polygon points={hexPoints(30)} fill={skin.coreFill} stroke={skin.hexGlow} strokeWidth="1.2" />
+                  <text textAnchor="middle" y="8" fontFamily="'JetBrains Mono', monospace" fontSize="24" fontWeight="700" fill={skin.coreText}>C</text>
+                  <text textAnchor="middle" y="49" fontFamily="'JetBrains Mono', monospace" fontSize="9" letterSpacing="3" fill={skin.coreSub}>CORE</text>
                 </g>
 
                 {/* 顶部区域标识 */}
-                <g fontFamily="'JetBrains Mono', monospace" fill="#4B5B6D">
+                <g fontFamily="'JetBrains Mono', monospace" fill={skin.topLabel}>
                   <text x="42" y="44" fontSize="10" letterSpacing="3">SECTOR 01 // C LANGUAGE</text>
-                  <text x="42" y="60" fontSize="9" letterSpacing="1.5" fill="#344455">NEON CAMPUS · 2026</text>
+                  <text x="42" y="60" fontSize="9" letterSpacing="1.5" fill={skin.topSub}>NEON CAMPUS · 2026</text>
                   <text x="918" y="44" fontSize="10" letterSpacing="3" textAnchor="end">12 CHAPTERS</text>
-                  <text x="918" y="60" fontSize="9" letterSpacing="1.5" textAnchor="end" fill="#344455">75 NODES / C11</text>
+                  <text x="918" y="60" fontSize="9" letterSpacing="1.5" textAnchor="end" fill={skin.topSub}>75 NODES / C11</text>
                 </g>
-                <path d="M42,72H170" stroke="rgba(88,235,4,0.28)" strokeWidth="1" />
-                <path d="M790,72H918" stroke="rgba(56,189,248,0.22)" strokeWidth="1" />
+                <path d="M42,72H170" stroke={skin.hexGlow} strokeWidth="1" />
+                <path d="M790,72H918" stroke={skin.radarB} strokeWidth="1" />
 
                 {/* 装饰电路 */}
-                <g fill="none" stroke="rgba(56,189,248,0.16)" strokeWidth="1">
+                <g fill="none" stroke={skin.circuit} strokeWidth="1">
                   <path d="M60,110H180L210,140H300" />
-                  <path d="M60,122H168L196,150" stroke="rgba(56,189,248,0.08)" />
-                  <circle cx="300" cy="140" r="2.5" fill="rgba(56,189,248,0.35)" stroke="none" />
+                  <path d="M60,122H168L196,150" stroke={skin.circuitDim} />
+                  <circle cx="300" cy="140" r="2.5" fill={skin.circuitDot} stroke="none" />
                   <path d="M900,420V360L870,330" />
-                  <circle cx="900" cy="420" r="2.5" fill="rgba(56,189,248,0.35)" stroke="none" />
+                  <circle cx="900" cy="420" r="2.5" fill={skin.circuitDot} stroke="none" />
                   <path d="M700,520H820L850,490" />
-                  <circle cx="850" cy="490" r="2.5" fill="rgba(56,189,248,0.3)" stroke="none" />
+                  <circle cx="850" cy="490" r="2.5" fill={skin.circuitDot} stroke="none" />
                 </g>
-                <g fill="rgba(88,235,4,0.22)">
+                <g fill={skin.hexGlow}>
                   <rect x="58" y="108" width="4" height="4" />
                   <rect x="296" y="136" width="4" height="4" />
                   <rect x="846" y="486" width="4" height="4" />
@@ -206,13 +294,13 @@ export default function GameMap() {
                 {/* 城市天际线 */}
                 <g opacity="0.9">
                   <rect x="0" y="552" width="960" height="38" fill="url(#mapBg)" />
-                  <path d="M0,566H960" stroke="rgba(88,235,4,0.10)" strokeWidth="1" />
+                  <path d="M0,566H960" stroke={skin.radarA} strokeWidth="1" />
                   {CITY.map((b, i) => (
                     <g key={i}>
-                      <rect x={b.x} y={590 - b.h} width={b.w} height={b.h} fill="#0d1821" stroke="rgba(56,189,248,0.13)" strokeWidth="0.8" />
-                      {b.antenna && <path d={`M${b.x + b.w / 2},${590 - b.h}V${590 - b.h - 8}`} stroke="rgba(255,170,54,0.22)" strokeWidth="1" />}
+                      <rect x={b.x} y={590 - b.h} width={b.w} height={b.h} fill={skin.cityFill} stroke={skin.cityStroke} strokeWidth="0.8" />
+                      {b.antenna && <path d={`M${b.x + b.w / 2},${590 - b.h}V${590 - b.h - 8}`} stroke={skin.sunA} strokeWidth="1" />}
                       {b.h > 20 && (
-                        <g fill="rgba(88,235,4,0.22)">
+                        <g fill={skin.hexGlow}>
                           <rect x={b.x + 4} y={590 - b.h + 5} width="2" height="2" />
                           <rect x={b.x + 10} y={590 - b.h + 10} width="2" height="2" />
                         </g>
@@ -224,11 +312,11 @@ export default function GameMap() {
                 {/* 路径底层 */}
                 <path
                   d={NODES.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ')}
-                  fill="none" stroke="#16212C" strokeWidth="10" strokeLinejoin="round" strokeLinecap="round"
+                  fill="none" stroke={skin.pathBase} strokeWidth="10" strokeLinejoin="round" strokeLinecap="round"
                 />
                 <path
                   d={NODES.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ')}
-                  fill="none" stroke="rgba(56,189,248,0.10)" strokeWidth="1" strokeDasharray="2 10"
+                  fill="none" stroke={skin.radarB} strokeWidth="1" strokeDasharray="2 10"
                 />
 
                 {/* 分段路径：已通关 / 当前 / 锁定 */}
@@ -238,13 +326,13 @@ export default function GameMap() {
                   const next = NODES[i + 1]
                   const d = `M${p.x},${p.y} L${next.x},${next.y}`
                   const state = ch.challenge_passed ? 'passed' : ch.unlocked ? 'open' : 'locked'
-                  const s = NODE_STATE[state]
+                  const s = tones[state]
                   return (
                     <g key={`seg-${i}`}>
                       {state === 'passed' && (
                         <path d={d} fill="none" stroke="url(#amberGrad)" strokeWidth="7" opacity="0.20" filter="url(#pathGlow)" strokeLinecap="round" />
                       )}
-                      <path d={d} fill="none" stroke={state === 'locked' ? '#23313F' : s.stroke}
+                      <path d={d} fill="none" stroke={state === 'locked' ? skin.pathLocked : s.stroke}
                         strokeWidth={state === 'locked' ? 2 : 3}
                         strokeDasharray={state === 'open' ? '4 9' : undefined}
                         strokeLinecap="round" opacity={state === 'locked' ? 0.9 : 0.95}
@@ -255,7 +343,7 @@ export default function GameMap() {
 
                 {/* 已走过的路径：静态微光，避免滤镜动画在合成层留下拖影 */}
                 {traveledD.includes('L') && (
-                  <path d={traveledD} fill="none" stroke="rgba(88,235,4,0.30)" strokeWidth="9"
+                  <path d={traveledD} fill="none" stroke={skin.hexGlow} strokeWidth="9"
                     strokeLinecap="round" strokeLinejoin="round" opacity="0.35" />
                 )}
 
@@ -264,7 +352,7 @@ export default function GameMap() {
                   const p = NODES[i]
                   if (!p) return null
                   const state = ch.challenge_passed ? 'passed' : ch.unlocked ? 'open' : 'locked'
-                  const s = NODE_STATE[state]
+                  const s = tones[state]
                   const isCurrent = currentChapter?.id === ch.id
                   const isSelected = selected?.id === ch.id
                   return (
@@ -281,41 +369,41 @@ export default function GameMap() {
                         }}
                       >
                         {isCurrent && (
-                          <polygon points={hexPoints(44)} fill="none" stroke="#58EB04" strokeWidth="1" opacity="0.5" className="map-pulse" />
+                          <polygon points={hexPoints(44)} fill="none" stroke={tones.open.stroke} strokeWidth="1" opacity="0.5" className="map-pulse" />
                         )}
                         <polygon points={hexPoints(38)} fill="none" stroke={s.stroke} strokeWidth="1" opacity={isSelected ? 0.45 : 0.16} />
                         <g className="node-body">
                           <polygon points={hexPoints(31)} fill={s.fill} stroke={s.stroke} strokeWidth={isSelected ? 2.4 : 1.7}
                             filter={isCurrent ? 'url(#nodeGlow)' : undefined} />
-                          <polygon points={hexPoints(24)} fill="rgba(8,13,18,0.72)" stroke={s.stroke} strokeWidth="0.8" opacity="0.7" />
+                          <polygon points={hexPoints(24)} fill={skin.innerFill} stroke={s.stroke} strokeWidth="0.8" opacity="0.7" />
                           <text textAnchor="middle" y="6" fontFamily="'JetBrains Mono', monospace"
                             fontSize="15" fontWeight="700" fill={s.text}>
                             {String(i + 1).padStart(2, '0')}
                           </text>
                         </g>
-                        <polygon points={hexPoints(40)} fill="none" stroke="#E8EDF4" strokeWidth="1.2"
+                        <polygon points={hexPoints(40)} fill="none" stroke={skin.focus} strokeWidth="1.2"
                           strokeDasharray="3 5" className="node-focus" />
                         {isSelected && (
-                          <polygon points={hexPoints(40)} fill="none" stroke="#E8EDF4" strokeWidth="1"
+                          <polygon points={hexPoints(40)} fill="none" stroke={skin.focus} strokeWidth="1"
                             strokeDasharray="3 6" opacity="0.55" />
                         )}
                         {state === 'passed' && (
                           <g transform="translate(22,-23)">
-                            <circle r="7.5" fill="#0b1017" stroke="#FFB340" strokeWidth="1.2" />
-                            <path d="M-3,0 L-0.6,2.6 L3.4,-2.4" fill="none" stroke="#FFB340" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                            <circle r="7.5" fill={skin.badgeFill} stroke={tones.passed.stroke} strokeWidth="1.2" />
+                            <path d="M-3,0 L-0.6,2.6 L3.4,-2.4" fill="none" stroke={tones.passed.stroke} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                           </g>
                         )}
                         {state === 'locked' && (
                           <g transform="translate(22,-23)">
-                            <circle r="7.5" fill="#0b1017" stroke="#3A4B5F" strokeWidth="1.2" />
-                            <rect x="-3" y="-1" width="6" height="5" rx="1" fill="none" stroke="#5E7085" strokeWidth="1" />
-                            <path d="M-1.8,-1V-2.6A1.8,1.8 0 0 1 1.8,-2.6V-1" fill="none" stroke="#5E7085" strokeWidth="1" />
+                            <circle r="7.5" fill={skin.badgeFill} stroke={skin.lockStroke} strokeWidth="1.2" />
+                            <rect x="-3" y="-1" width="6" height="5" rx="1" fill="none" stroke={skin.lockIcon} strokeWidth="1" />
+                            <path d="M-1.8,-1V-2.6A1.8,1.8 0 0 1 1.8,-2.6V-1" fill="none" stroke={skin.lockIcon} strokeWidth="1" />
                           </g>
                         )}
                         {isCurrent && (
                           <g transform="translate(0,-48)">
-                            <rect x="-31" y="-10" width="62" height="19" rx="4" fill="#08110A" stroke="rgba(88,235,4,0.45)" strokeWidth="1" />
-                            <text textAnchor="middle" y="3.5" fontFamily="'JetBrains Mono', monospace" fontSize="9" letterSpacing="1.6" fill="#8CF05A">CURRENT</text>
+                            <rect x="-31" y="-10" width="62" height="19" rx="4" fill={skin.chipFill} stroke={skin.hexGlow} strokeWidth="1" />
+                            <text textAnchor="middle" y="3.5" fontFamily="'JetBrains Mono', monospace" fontSize="9" letterSpacing="1.6" fill={skin.chipText}>CURRENT</text>
                           </g>
                         )}
                       </g>
@@ -324,12 +412,12 @@ export default function GameMap() {
                         className="node-label"
                         fontFamily="Inter, 'Microsoft YaHei', sans-serif" fontSize="15"
                         fontWeight={isSelected ? 700 : 500}
-                        fill={isSelected ? '#F4F8FC' : s.label}>
+                        fill={isSelected ? skin.selectedLabel : s.label}>
                         {ch.name}
                       </text>
                       <text x={p.x} y={p.y + 76} textAnchor="middle"
                         fontFamily="'JetBrains Mono', monospace" fontSize="10" letterSpacing="0.8"
-                        fill={state === 'passed' ? 'rgba(255,179,64,0.62)' : 'rgba(100,116,139,0.78)'}>
+                        fill={state === 'passed' ? skin.subPassed : skin.subIdle}>
                         {ch.code} · {ch.completed_kps}/{ch.total_kps} KP
                       </text>
                     </g>
@@ -337,7 +425,7 @@ export default function GameMap() {
                 })}
 
                 {/* 边角定位标记 */}
-                <g stroke="rgba(88,235,4,0.5)" strokeWidth="1" fill="none">
+                <g stroke={skin.hexGlow} strokeWidth="1" fill="none">
                   <path d="M18,36V18H36" />
                   <path d="M924,554V572H942" />
                 </g>
@@ -351,9 +439,9 @@ export default function GameMap() {
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
             <div className="map-legend">
-              <span><i style={{ background: '#FFB340' }} />已通关</span>
-              <span><i style={{ background: '#58EB04' }} />当前 / 已解锁</span>
-              <span><i style={{ background: '#33445A' }} />未解锁</span>
+              <span><i style={{ background: tones.passed.stroke }} />已通关</span>
+              <span><i style={{ background: tones.open.stroke }} />当前 / 已解锁</span>
+              <span><i style={{ background: tones.locked.stroke }} />未解锁</span>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-steel-500">
               <span className="inline-flex items-center gap-1.5"><ShieldCheck size={13} className="text-neon" /> 解锁由上一章挑战结果决定</span>

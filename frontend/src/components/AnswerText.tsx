@@ -32,7 +32,7 @@ export function AnswerCode({ code, caption = '参考程序 · C11' }: { code: st
           {copied ? <Check size={10} /> : <Copy size={10} />} {copied ? '已复制' : '复制'}
         </button>
       </div>
-      <pre className="code-block max-h-[420px] !bg-[#04100b] !p-3 !text-[11px] !leading-5">{code.trim()}</pre>
+      <pre className="code-block max-h-[420px] !bg-[var(--code-bg-deep)] !p-3 !text-[11px] !leading-5">{code.trim()}</pre>
     </div>
   )
 }

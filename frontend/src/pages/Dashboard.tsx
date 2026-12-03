@@ -9,6 +9,13 @@ import { Button } from '@astryxdesign/core/Button'
 import { examsApi, gameApi, learningApi } from '../api/client'
 import { CatSpeech, MascotSticker } from '../components/Brand'
 import { EmptyState, PageHeader, Panel, ProgressBar, SectionHeading } from '../components/Layout'
+import { useAppTheme } from '../theme'
+
+/* 历史数据里正确率可能是 0~1 的比例，也可能是 0~100 的百分数，统一归一化 */
+const pct = (v?: number | null) => {
+  const n = Number(v || 0)
+  return n > 1 ? n : n * 100
+}
 
 function LevelRing({ level, pct, exp, title }: { level: number; pct: number; exp: number; title: string }) {
   const r = 58
@@ -24,7 +31,7 @@ function LevelRing({ level, pct, exp, title }: { level: number; pct: number; exp
             <stop offset="100%" stopColor="#38BDF8" />
           </linearGradient>
         </defs>
-        <circle cx="70" cy="70" r={r} fill="none" stroke="rgba(42,53,67,0.65)" strokeWidth="9" />
+        <circle cx="70" cy="70" r={r} fill="none" stroke="var(--line)" strokeWidth="9" />
         <circle cx="70" cy="70" r={r} fill="none" stroke="url(#ringGrad)" strokeWidth="9"
           strokeLinecap="round" strokeDasharray={`${dash} ${c - dash}`}
           style={{ filter: 'drop-shadow(0 0 7px rgba(88,235,4,0.45))', transition: 'stroke-dasharray .7s ease' }} />
@@ -62,6 +69,7 @@ const QUICK = [
 
 export default function Dashboard() {
   const navigate = useNavigate()
+  const { isDark } = useAppTheme()
   const [data, setData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [lastExam, setLastExam] = useState<any>(null)
@@ -84,32 +92,32 @@ export default function Dashboard() {
       grid: { left: 38, right: 14, top: 24, bottom: 28 },
       tooltip: {
         trigger: 'axis',
-        backgroundColor: '#141c25',
-        borderColor: '#2A3543',
-        textStyle: { color: '#E8EDF4', fontSize: 14 },
+        backgroundColor: isDark ? '#141c25' : '#ffffff',
+        borderColor: isDark ? '#2A3543' : '#cbd5e1',
+        textStyle: { color: isDark ? '#E8EDF4' : '#0c1424', fontSize: 14 },
         formatter: (params: any) => {
           const p = params[0]
-          return `${p.axisValue}<br/><b style="color:#58EB04">${p.value}%</b> 正确率`
+          return `${p.axisValue}<br/><b style="color:${isDark ? '#58EB04' : '#1b7a00'}">${p.value}%</b> 正确率`
         },
       },
       xAxis: {
         type: 'category',
         boundaryGap: false,
         data: data.trend.map((t: any) => t.date),
-        axisLine: { lineStyle: { color: '#2A3543' } },
+        axisLine: { lineStyle: { color: isDark ? '#2A3543' : '#cbd5e1' } },
         axisTick: { show: false },
-        axisLabel: { color: '#7C8B9E', fontSize: 12 },
+        axisLabel: { color: isDark ? '#7C8B9E' : '#475569', fontSize: 12 },
       },
       yAxis: {
         type: 'value', min: 0, max: 100,
-        splitLine: { lineStyle: { color: 'rgba(42,53,67,0.5)', type: 'dashed' } },
-        axisLabel: { color: '#7C8B9E', fontSize: 12, formatter: '{value}%' },
+        splitLine: { lineStyle: { color: isDark ? 'rgba(42,53,67,0.5)' : 'rgba(148,163,184,0.4)', type: 'dashed' } },
+        axisLabel: { color: isDark ? '#7C8B9E' : '#475569', fontSize: 12, formatter: '{value}%' },
       },
       series: [{
         name: '正确率', type: 'line', smooth: true, symbol: 'circle', symbolSize: 7,
         data: data.trend.map((t: any) => t.value),
         lineStyle: { color: '#58EB04', width: 2.5, shadowColor: 'rgba(88,235,4,0.45)', shadowBlur: 12 },
-        itemStyle: { color: '#0E141A', borderColor: '#58EB04', borderWidth: 2 },
+        itemStyle: { color: isDark ? '#0E141A' : '#ffffff', borderColor: isDark ? '#58EB04' : '#1b7a00', borderWidth: 2 },
         areaStyle: {
           color: {
             type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
@@ -125,7 +133,7 @@ export default function Dashboard() {
     const resize = () => chart.resize()
     window.addEventListener('resize', resize)
     return () => { window.removeEventListener('resize', resize); chart.dispose() }
-  }, [data])
+  }, [data, isDark])
 
   if (loading) {
     return (
@@ -157,7 +165,7 @@ export default function Dashboard() {
   const nextChapterPct = currentChapter ? currentChapter.progress_pct : 0
 
   const metrics = [
-    { label: '平均正确率', value: `${Math.round(data.avg_accuracy * 100)}%`, sub: '练习与考试综合', tone: 'text-neon' },
+    { label: '平均正确率', value: `${Math.round(pct(data.avg_accuracy))}%`, sub: '练习与考试综合', tone: 'text-neon' },
     { label: '知识点掌握', value: `${data.mastery_rate}%`, sub: `${data.studied_kp_count} / ${data.total_kp_count} 个知识点`, tone: 'text-learn' },
     { label: '累计完成练习', value: `${data.total_practice}`, sub: `${data.total_exam} 场模拟考试`, tone: 'text-progress' },
     { label: '待复习错题', value: `${data.wrong_count}`, sub: '来自真实作答记录', tone: data.wrong_count ? 'text-danger' : 'text-steel-300' },
@@ -251,7 +259,7 @@ export default function Dashboard() {
                 <CatSpeech className="max-w-[196px] !text-[11px] !leading-5">{catLine}</CatSpeech>
                 <MascotSticker size={88} className="mr-1" />
               </div>
-              <div className="rounded-2xl border border-ink-700/60 bg-[#0a1016]/70 p-5 backdrop-blur-sm">
+              <div className="rounded-2xl border border-ink-700/60 bg-[var(--surface-raised)] p-5 backdrop-blur-sm">
                 <div className="flex items-center gap-4">
                   <LevelRing level={level.level} pct={level.progress_pct} exp={level.exp} title={level.title} />
                   <div className="min-w-0 flex-1 space-y-3">
@@ -282,7 +290,7 @@ export default function Dashboard() {
         </div>
 
         {/* HUD 指标条 */}
-        <div className="relative z-10 grid grid-cols-2 border-t border-ink-700/50 bg-[#070b0f]/45 lg:grid-cols-4">
+        <div className="relative z-10 grid grid-cols-2 border-t border-ink-700/50 bg-[var(--surface-inset)] lg:grid-cols-4">
           {metrics.map((m) => (
             <div key={m.label} className="metric">
               <span className="metric-label">{m.label}</span>
@@ -311,12 +319,12 @@ export default function Dashboard() {
                 </span>
                 <span className="font-mono text-xs text-steel-600">{q.no} / {q.en}</span>
               </div>
-              <div className="mt-4 text-lg font-semibold text-text-primary group-hover:text-white">{q.title}</div>
+              <div className="mt-4 text-lg font-semibold text-text-primary group-hover:text-neon">{q.title}</div>
               <p className="mt-1.5 min-h-[44px] text-sm leading-6 text-steel-400">{q.desc}</p>
               <div className="mt-4 flex items-center justify-between border-t border-ink-700/50 pt-3 text-xs">
                 <span className="text-steel-500">
                   {q.to === '/learning' ? `${data.studied_kp_count}/${data.total_kp_count} 已学习`
-                    : q.to === '/practice/setup' ? `${data.total_practice} 次练习 · 正确率 ${Math.round(data.avg_accuracy * 100)}%`
+                    : q.to === '/practice/setup' ? `${data.total_practice} 次练习 · 正确率 ${Math.round(pct(data.avg_accuracy))}%`
                     : `${data.total_exam} 场考试`}
                 </span>
                 <span className="inline-flex items-center gap-1 text-steel-400 transition group-hover:text-neon">
@@ -350,7 +358,7 @@ export default function Dashboard() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-medium text-text-primary group-hover:text-white">{ch.name}</span>
+                      <span className="truncate text-sm font-medium text-text-primary group-hover:text-neon">{ch.name}</span>
                       {isCurrent && <span className="rounded border border-neon/30 bg-neon/10 px-1.5 py-0.5 text-[10px] text-neon">当前</span>}
                       <span className="font-mono text-[11px] text-steel-600">{ch.code}</span>
                     </div>
@@ -400,12 +408,12 @@ export default function Dashboard() {
               <Link to={`/exams/result/${lastExam.id}`} className="group block">
                 <div className="flex items-end justify-between gap-4">
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-medium text-text-primary group-hover:text-white">{lastExam.paper_name}</div>
+                    <div className="truncate text-sm font-medium text-text-primary group-hover:text-neon">{lastExam.paper_name}</div>
                     <div className="mt-1.5 text-xs text-steel-500">
                       {new Date(lastExam.submitted_at).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' })} · 答对 {lastExam.correct_count} 题
                     </div>
                     <div className="mt-3 inline-flex items-center gap-1.5 text-xs text-neon">
-                      <Activity size={12} /> 正确率 {Math.round(lastExam.accuracy * 100)}%
+                      <Activity size={12} /> 正确率 {Math.round(pct(lastExam.accuracy))}%
                     </div>
                   </div>
                   <div className="text-right">

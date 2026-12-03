@@ -159,7 +159,7 @@ export default function AiAssistant() {
               {running ? <CircleStop size={14} /> : <Play size={14} />} {running ? '运行中' : '运行代码'}
             </button>
           </div>
-          <div className="mt-3 rounded-lg border border-ink-700/60 bg-[#04100b] p-3">
+          <div className="mt-3 rounded-lg border border-ink-700/60 bg-[var(--code-bg-deep)] p-3">
             <div className="mb-2 flex items-center justify-between text-xs text-steel-500">
               <span className="flex items-center gap-1.5"><Terminal size={12} className="text-neon" /> 运行输出</span>
               {runResult && (

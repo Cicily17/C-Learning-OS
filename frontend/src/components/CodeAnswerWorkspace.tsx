@@ -314,7 +314,7 @@ export default function CodeAnswerWorkspace({
               </div>
               <Text type="supporting" className="font-mono">Ctrl+Enter 运行 · 输入 2 个字母联想 · ↑↓ 挑选 · Tab 接受</Text>
             </div>
-            <div className="flex bg-[#0b1017]">
+            <div className="flex bg-[var(--code-bg)]">
               <div ref={gutterRef}
                 className="w-11 shrink-0 overflow-hidden border-r border-ink-800/70 py-3 text-right font-mono text-xs leading-6 text-ink-600">
                 {Array.from({ length: lines }, (_, i) => <div key={i} className="px-2">{i + 1}</div>)}

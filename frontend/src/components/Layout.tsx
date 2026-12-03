@@ -105,7 +105,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 : t.kind === 'success' ? 'border-neon/40 bg-ink-900/95 text-neon-soft'
                 : 'border-learn/35 bg-ink-900/95 text-steel-300'
               }`}
-              style={{ boxShadow: '0 18px 40px rgba(0,0,0,0.5)' }}
+              style={{ boxShadow: '0 18px 40px var(--shadow)' }}
             >
               <Icon size={16} className="mt-0.5 shrink-0" />
               <Text>{t.text}</Text>
