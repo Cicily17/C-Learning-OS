@@ -2,13 +2,15 @@
 """C Learning OS 单端口服务：FastAPI API + 已构建前端 + 随包 SQLite 数据库。
 
 启动后会：
-1. 若 data/app.db 不存在，则用 seed.db 初始化（首次启动即带完整题库）；
+1. 用 seed.db 初始化 data/app.db；发布新种子库时（指纹变化）自动重置，
+   保证重新发布后题库、试卷与演示账号与发行版一致；
 2. 挂载 /assets 静态资源，其余路径回退到 index.html（支持前端路由刷新）。
 
 用法：
     python main.py            # 默认 8000 端口
     PORT=8080 python main.py
 """
+import hashlib
 import os
 import shutil
 from pathlib import Path
@@ -17,9 +19,28 @@ BASE = Path(__file__).resolve().parent
 DATA = BASE / "data"
 DATA.mkdir(exist_ok=True)
 DB = DATA / "app.db"
+SEED = BASE / "seed.db"
+SEED_SIG = DATA / ".seed-sig"
 
-if not DB.exists() and (BASE / "seed.db").exists():
-    shutil.copyfile(BASE / "seed.db", DB)
+
+def _seed_signature(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+if SEED.exists():
+    signature = _seed_signature(SEED)
+    previous = SEED_SIG.read_text(encoding="utf-8").strip() if SEED_SIG.exists() else ""
+    if not DB.exists() or previous != signature:
+        for suffix in ("-wal", "-shm"):
+            sidecar = DB.with_name(DB.name + suffix)
+            if sidecar.exists():
+                sidecar.unlink()
+        shutil.copyfile(SEED, DB)
+        SEED_SIG.write_text(signature, encoding="utf-8")
 
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{DB.as_posix()}")
 
