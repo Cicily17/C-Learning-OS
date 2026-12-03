@@ -36,12 +36,50 @@ const BJ_SCHOOLS = [
   { name: '北方工业大学', subject: 'C语言程序设计', chapters: ['基本结构', '类型与输入输出', '基本语句', '选择', '循环', '数组', '函数', '指针', '结构体', '文件'], hint: '官方对标全国计算机等级考试二级 C 语言' },
 ]
 
-function optionsOf(raw: string): string[] {
+type OptionItem = { key: string; label: string }
+
+/** 选项统一成 { key, label }；兼容 [{key,text}] / [{key,content}] / ["A. ..."] 三种历史格式 */
+function optionItems(raw: string): OptionItem[] {
   try {
     const v = JSON.parse(raw || '[]')
-    if (Array.isArray(v)) return v.map((o: any) => typeof o === 'string' ? o : `${o.key || o.option_key}. ${o.content || o.option_content || ''}`)
-  } catch { /* ignore */ }
-  return []
+    if (!Array.isArray(v)) return []
+    return v.map((o: any, i: number) => {
+      if (typeof o === 'string') {
+        const m = o.match(/^\s*([A-Za-z])[.、．]\s*(.*)$/)
+        return m ? { key: m[1].toUpperCase(), label: m[2] } : { key: String.fromCharCode(65 + i), label: o }
+      }
+      return {
+        key: String(o.key || o.option_key || String.fromCharCode(65 + i)).toUpperCase(),
+        label: String(o.text || o.content || o.option_content || ''),
+      }
+    })
+  } catch { return [] }
+}
+
+function optionsOf(raw: string): string[] {
+  return optionItems(raw).map((o) => `${o.key}. ${o.label}`)
+}
+
+const isMultiType = (t: string) => t.includes('多项')
+const isChoiceType = (t: string) => t.includes('单项') || t.includes('多项') || t.includes('判断')
+const isAutoGradable = (t: string) => /单项选择题|多项选择题|判断题|填空题|读程序写结果/.test(t)
+const normAnswer = (s: string) => (s || '').trim().toUpperCase().replace(/\s+/g, '')
+const asLetters = (s: string) => Array.from(new Set(normAnswer(s).replace(/[^A-Z]/g, '').split(''))).sort().join('')
+
+function isAnswerCorrect(type: string, mine: string, correct: string): boolean {
+  if (!mine) return false
+  if (isMultiType(type)) return asLetters(mine) === asLetters(correct)
+  return normAnswer(mine) === normAnswer(correct)
+}
+
+const ANSWER_HINT: Record<string, string> = {
+  单项选择题: '先排除明显错误项，再回题干找限定词（“不正确”“至少”“最多”）。',
+  多项选择题: '逐项独立判断，宁缺毋滥；少选、多选都不得分。',
+  判断题: '重点盯绝对化表述（一定、全部、必然），再核对教材原话。',
+  填空题: '先确定考点单位（关键字 / 运算符 / 数值），按原文写法填，不要改写。',
+  读程序写结果: '按语句顺序手工推演，注意整数除法、自增先后与循环边界。',
+  程序填空: '先看括号与变量配对，再顺着上下文推断缺失的表达式或语句。',
+  编程题: '先写输入输出与边界处理，再补主逻辑；不会时先拿部分分。',
 }
 
 export default function Zsb() {
@@ -66,6 +104,9 @@ export default function Zsb() {
   const [bjTotal, setBjTotal] = useState(0)
   const [bjPage, setBjPage] = useState(1)
   const [openPaper, setOpenPaper] = useState<{ paper: any; questions: Q[] } | null>(null)
+  const [paperAnswers, setPaperAnswers] = useState<Record<string, string>>({})
+  const [paperSubmitted, setPaperSubmitted] = useState(false)
+  const [paperTab, setPaperTab] = useState<'answer' | 'hint' | 'key'>('answer')
   const [busy, setBusy] = useState(false)
   const [count, setCount] = useState(10)
   const [minutes, setMinutes] = useState(15)
@@ -119,6 +160,9 @@ export default function Zsb() {
     try {
       const r = await zsbApi.paper(p.id)
       setOpenPaper(r.data)
+      setPaperAnswers({})
+      setPaperSubmitted(false)
+      setPaperTab('answer')
     } catch (e) { toast((e as Error).message, 'error') }
   }
 
@@ -186,6 +230,21 @@ export default function Zsb() {
     } catch (e) { toast((e as Error).message, 'error') }
     finally { setBusy(false) }
   }
+
+  const paperQs = openPaper?.questions || []
+  const answeredCount = paperQs.filter((q) => (paperAnswers[q.id] || '').trim()).length
+  const objectiveQs = paperQs.filter((q) => isAutoGradable(q.question_type))
+  const paperPossible = objectiveQs.reduce((sum, q) => sum + (q.paper_score || 0), 0)
+  const paperEarned = paperSubmitted
+    ? objectiveQs.reduce((sum, q) => sum + (isAnswerCorrect(q.question_type, paperAnswers[q.id] || '', q.correct_answer) ? (q.paper_score || 0) : 0), 0)
+    : 0
+
+  const submitPaper = () => {
+    if (!answeredCount) { toast('先答几道题再交卷', 'error'); return }
+    setPaperSubmitted(true)
+    setPaperTab('key')
+  }
+  const resetPaper = () => { setPaperAnswers({}); setPaperSubmitted(false); setPaperTab('answer') }
 
   const checked = overview?.checked_today || checkin?.checked_today
   const streak = overview?.streak || checkin?.streak || 0
@@ -308,7 +367,7 @@ export default function Zsb() {
                   {p.note && <div className="mb-2 text-xs text-steel-400">{p.note}</div>}
                   <Text type="supporting">{p.question_count} 题 · {p.total_score} 分 · {p.duration_minutes} 分钟</Text>
                   <div className="mt-4 flex gap-2">
-                    <Button label="查看试题" variant="ghost" size="sm" onClick={() => showPaper(p)} />
+                    <Button label="在线作答" variant="ghost" size="sm" onClick={() => showPaper(p)} />
                     <Button label="开始练习" variant="primary" size="sm" onClick={() => practicePaper(p)} />
                   </div>
                 </div>
@@ -344,8 +403,13 @@ export default function Zsb() {
                       </div>
                     )}
                     <div className="flex flex-wrap gap-1">{(q.tags || []).map((t) => <span key={t} className="tag-muted">{t}</span>)}</div>
-                    <div className="text-sm text-neon">答案：{q.correct_answer}</div>
-                    {q.explanation && <div className="text-sm text-steel-400">解析：{q.explanation}</div>}
+                  <details className="mt-1">
+                    <summary className="cursor-pointer text-xs font-medium text-learn">查看答案与解析</summary>
+                    <div className="mt-2 space-y-1 rounded-lg border p-2.5" style={{ borderColor: 'var(--panel-line)' }}>
+                      <div className="text-sm text-neon">答案：{q.correct_answer}</div>
+                      {q.explanation && <div className="text-sm text-steel-400">解析：{q.explanation}</div>}
+                    </div>
+                  </details>
                   </div>
                 </details>
               ))}
@@ -384,7 +448,7 @@ export default function Zsb() {
                 <Text type="supporting">{p.question_count} 题 · {p.total_score} 分 · {p.duration_minutes} 分钟 · 基础难度</Text>
                 {p.note && <div className="mt-2 text-xs text-steel-400">{p.note}</div>}
                 <div className="mt-4 flex gap-2">
-                  <Button label="查看试题" variant="ghost" size="sm" onClick={() => showPaper(p)} />
+                  <Button label="在线作答" variant="ghost" size="sm" onClick={() => showPaper(p)} />
                   <Button label="开始练习" variant="primary" size="sm" onClick={() => practicePaper(p)} />
                 </div>
               </div>
@@ -423,8 +487,13 @@ export default function Zsb() {
                       {optionsOf(q.options_json).map((o, idx) => <div key={idx}>{o}</div>)}
                     </div>
                   )}
-                  <div className="text-sm text-neon">答案：{q.correct_answer}</div>
-                  {q.explanation && <div className="text-sm text-steel-400">解析：{q.explanation}</div>}
+                  <details className="mt-1">
+                    <summary className="cursor-pointer text-xs font-medium text-learn">查看答案与解析</summary>
+                    <div className="mt-2 space-y-1 rounded-lg border p-2.5" style={{ borderColor: 'var(--panel-line)' }}>
+                      <div className="text-sm text-neon">答案：{q.correct_answer}</div>
+                      {q.explanation && <div className="text-sm text-steel-400">解析：{q.explanation}</div>}
+                    </div>
+                  </details>
                 </div>
               </details>
             ))}
@@ -491,35 +560,157 @@ export default function Zsb() {
       )}
 
       {openPaper && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4" onClick={() => setOpenPaper(null)}>
-          <div className="panel max-h-[86vh] w-full max-w-3xl overflow-y-auto p-6" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-4 flex items-start justify-between gap-4">
-              <div>
-                <div className="eyebrow mb-1">PAST PAPER · 真题回顾</div>
-                <Heading level={3}>{openPaper.paper.paper.name}</Heading>
-                <Text type="supporting">{openPaper.questions.length} 题 · 含参考答案与解析</Text>
+        <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-black/60 p-3 sm:p-6"
+          onClick={() => setOpenPaper(null)}>
+          <div className="panel my-4 w-full max-w-5xl p-5 sm:p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="eyebrow mb-1">PAST PAPER · 在线作答</div>
+                <Heading level={3}>{openPaper.paper.name}</Heading>
+                <Text type="supporting">
+                  {paperQs.length} 题 · {openPaper.paper.total_score} 分 · {openPaper.paper.duration_minutes} 分钟
+                  · 答案与解析在交卷后开放
+                </Text>
               </div>
               <button className="theme-toggle" onClick={() => setOpenPaper(null)}><X size={14} /> 关闭</button>
             </div>
-            <div className="space-y-4">
-              {openPaper.questions.map((q, i) => (
-                <div key={q.id} className="rounded-xl border p-4" style={{
-                  borderColor: 'var(--panel-line)', background: 'rgb(var(--c-ink-800) / 0.24)',
-                }}>
-                  <div className="mb-2 text-sm font-semibold text-text-primary">
-                    {i + 1}. {q.question_content}
-                    <span className="ml-2 tag-muted">{q.paper_score} 分</span>
-                  </div>
-                  {q.code_content && <pre className="code-block mb-2 text-xs">{q.code_content}</pre>}
-                  {optionsOf(q.options_json).map((o, idx) => <div key={idx} className="text-xs text-steel-400">{o}</div>)}
-                  <div className="mt-2 text-xs text-neon">答案：{q.correct_answer}</div>
-                  {q.explanation && <div className="mt-1 text-xs text-steel-500">解析：{q.explanation}</div>}
-                </div>
+
+            <div className="seg-tabs mb-4">
+              {([
+                { k: 'answer', label: '作答区', extra: `${answeredCount}/${paperQs.length}` },
+                { k: 'hint', label: '提示区', extra: '只看思路' },
+                { k: 'key', label: '答案与解析', extra: paperSubmitted ? '已开放' : '交卷后开放' },
+              ] as const).map((t) => (
+                <button key={t.k} className="seg-tab" data-active={paperTab === t.k} onClick={() => setPaperTab(t.k)}>
+                  {t.label}<span className="ml-1 font-mono text-[11px] text-steel-500">{t.extra}</span>
+                </button>
               ))}
             </div>
-            <div className="mt-5 flex justify-end">
-              <Button label="用这套卷开始练习" variant="primary"
-                onClick={() => { const id = openPaper.paper.paper.id; setOpenPaper(null); practicePaper({ id } as Paper) }} />
+
+            {paperTab === 'answer' && (
+              <div className="space-y-4">
+                {paperQs.map((q, i) => (
+                  <div key={q.id} className="rounded-xl border p-4" style={{
+                    borderColor: 'var(--panel-line)', background: 'rgb(var(--c-ink-800) / 0.24)',
+                  }}>
+                    <div className="mb-2 flex flex-wrap items-start gap-2 text-sm font-semibold text-text-primary">
+                      <span className="min-w-0 flex-1">{i + 1}. {q.question_content}</span>
+                      <span className="tag-muted">{q.paper_score} 分</span>
+                    </div>
+                    {q.code_content && <pre className="code-block mb-3 text-xs">{q.code_content}</pre>}
+                    {isChoiceType(q.question_type) ? (
+                      <div className="space-y-2">
+                        {optionItems(q.options_json).map((o) => {
+                          const cur = paperAnswers[q.id] || ''
+                          const checked = isMultiType(q.question_type) ? cur.split('').includes(o.key) : cur === o.key
+                          return (
+                            <label key={o.key} className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm transition ${
+                              checked ? 'border-neon/60 bg-neon/10 text-text-primary'
+                                : 'border-ink-700/60 text-steel-300 hover:border-neon/30'
+                            }`}>
+                              <input type={isMultiType(q.question_type) ? 'checkbox' : 'radio'} name={q.id} checked={checked}
+                                onChange={() => {
+                                  if (isMultiType(q.question_type)) {
+                                    const picked = new Set(cur.split('').filter(Boolean))
+                                    if (picked.has(o.key)) picked.delete(o.key)
+                                    else picked.add(o.key)
+                                    setPaperAnswers((prev) => ({ ...prev, [q.id]: Array.from(picked).sort().join('') }))
+                                  } else {
+                                    setPaperAnswers((prev) => ({ ...prev, [q.id]: o.key }))
+                                  }
+                                }}
+                                className="mt-1 shrink-0" style={{ accentColor: 'rgb(var(--c-neon))' }} />
+                              <span><span className="mr-1.5 font-mono text-xs text-steel-500">{o.key}</span>{o.label}</span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                    ) : (
+                      <textarea value={paperAnswers[q.id] || ''}
+                        onChange={(e) => setPaperAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                        placeholder={q.question_type.includes('编程') ? '在这里写出完整 C 代码…' : '填写你的答案…'}
+                        className={`field font-mono text-sm ${q.question_type.includes('编程') ? 'min-h-[180px]' : 'min-h-[84px]'}`} />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {paperTab === 'hint' && (
+              <div className="space-y-3">
+                <div className="rounded-xl border border-learn/30 p-3 text-sm text-steel-400" style={{ background: 'rgb(var(--c-learn) / 0.06)' }}>
+                  提示区只给考点和思路，不含答案。先自己写，卡住再来这里找方向；交卷后到「答案与解析」对照。
+                </div>
+                {paperQs.map((q, i) => (
+                  <div key={q.id} className="rounded-xl border p-4" style={{ borderColor: 'var(--panel-line)' }}>
+                    <div className="text-sm font-semibold text-text-primary">
+                      <span className="mr-2 font-mono text-xs text-steel-500">{i + 1}.</span>
+                      <span className="tag-muted mr-2">{q.question_type}</span>
+                      {q.question_content.slice(0, 70)}{q.question_content.length > 70 ? '…' : ''}
+                    </div>
+                    {(q.tags || []).length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">{q.tags.map((t) => <span key={t} className="tag-muted">{t}</span>)}</div>
+                    )}
+                    <div className="mt-2 text-sm text-learn">
+                      {ANSWER_HINT[q.question_type] || '先审题划出关键字，再按考点回忆语法规则。'}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {paperTab === 'key' && (
+              !paperSubmitted ? (
+                <div className="flex flex-col items-center gap-3 py-14 text-center">
+                  <ClipboardCheck size={26} className="text-steel-500" />
+                  <div className="text-sm text-steel-500">答案区在交卷后开放，避免边做边看答案。</div>
+                  <Button label="交卷并查看答案" variant="primary" onClick={submitPaper} />
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="rounded-xl border border-neon/30 p-4" style={{ background: 'rgb(var(--c-neon) / 0.06)' }}>
+                    <div className="text-xs text-steel-500">客观题得分（编程题 / 程序填空需自评）</div>
+                    <div className="mt-1 font-mono text-2xl font-semibold text-neon">
+                      {paperEarned}<span className="text-sm text-steel-500"> / {paperPossible} 分</span>
+                    </div>
+                    <div className="mt-1 text-xs text-steel-500">已答 {answeredCount} / {paperQs.length} 题</div>
+                  </div>
+                  {paperQs.map((q, i) => {
+                    const mine = paperAnswers[q.id] || ''
+                    const auto = isAutoGradable(q.question_type)
+                    const ok = auto && isAnswerCorrect(q.question_type, mine, q.correct_answer)
+                    return (
+                      <div key={q.id} className="rounded-xl border p-4" style={{
+                        borderColor: auto ? `rgb(var(--c-${ok ? 'neon' : 'danger'}) / 0.4)` : 'var(--panel-line)',
+                      }}>
+                        <div className="flex flex-wrap items-start gap-2 text-sm font-semibold text-text-primary">
+                          <span className="min-w-0 flex-1">{i + 1}. {q.question_content}</span>
+                          {auto ? <span className={ok ? 'tag-neon' : 'tag-danger'}>{ok ? '答对' : '答错'}</span>
+                            : <span className="tag-muted">需自评</span>}
+                        </div>
+                        <div className="mt-2 space-y-1 text-sm">
+                          <div className="text-steel-500">你的答案：<span className="text-text-primary">{mine || '（未作答）'}</span></div>
+                          <div className="text-neon">正确答案：{q.correct_answer}</div>
+                          {q.explanation && <div className="text-steel-400">解析：{q.explanation}</div>}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            )}
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4" style={{ borderColor: 'var(--panel-line)' }}>
+              <span className="text-xs text-steel-500">
+                已答 {answeredCount} / {paperQs.length} 题
+                {paperSubmitted ? ` · 客观题 ${paperEarned}/${paperPossible} 分` : ''}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {paperSubmitted && <Button label="重做这套卷" variant="ghost" size="sm" onClick={resetPaper} />}
+                {!paperSubmitted && <Button label="交卷批改" variant="primary" size="sm" onClick={submitPaper} />}
+                <Button label="用这套卷正式练习" variant="ghost" size="sm"
+                  onClick={() => { const id = openPaper.paper.id; setOpenPaper(null); practicePaper({ id } as Paper) }} />
+              </div>
             </div>
           </div>
         </div>
