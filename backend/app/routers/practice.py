@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from .. import game_service, history_service, models, question_banks, question_generator, schemas
 from ..auth import get_current_user
 from ..database import get_db
+from ..question_view import safe_code_content
 
 router = APIRouter(prefix="/api/practice", tags=["practice"])
 
@@ -39,7 +40,7 @@ def _question_payload(q: models.Question) -> dict:
         "question_type": q.question_type,
         "difficulty": q.difficulty,
         "question_content": q.question_content,
-        "code_content": q.code_content,
+        "code_content": safe_code_content(q),
         "options_json": q.options_json,
         "score": q.score,
         "tags_json": q.tags_json,

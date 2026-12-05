@@ -60,6 +60,14 @@ function optionsOf(raw: string): string[] {
   return optionItems(raw).map((o) => `${o.key}. ${o.label}`)
 }
 
+/* 编程题的 code_content 在部分题库里就是参考答案，展示前先剔除，避免作答区/预览区直接露答案 */
+const canShowCode = (q: { code_content?: string; correct_answer?: string }) => {
+  const code = (q.code_content || '').trim()
+  if (!code) return false
+  const ans = (q.correct_answer || '').trim()
+  return !ans || code.replace(/\s+/g, '') !== ans.replace(/\s+/g, '')
+}
+
 const isMultiType = (t: string) => t.includes('多项')
 const isChoiceType = (t: string) => t.includes('单项') || t.includes('多项') || t.includes('判断')
 const isAutoGradable = (t: string) => /单项选择题|多项选择题|判断题|填空题|读程序写结果/.test(t)
@@ -396,7 +404,7 @@ export default function Zsb() {
                   </summary>
                   <div className="mt-3 space-y-2 border-t pt-3" style={{ borderColor: 'var(--panel-line)' }}>
                     <div className="whitespace-pre-wrap text-sm text-text-primary">{q.question_content}</div>
-                    {q.code_content && <pre className="code-block text-sm">{q.code_content}</pre>}
+                    {canShowCode(q) && <pre className="code-block text-sm">{q.code_content}</pre>}
                     {optionsOf(q.options_json).length > 0 && (
                       <div className="space-y-1 text-sm text-steel-300">
                         {optionsOf(q.options_json).map((o, idx) => <div key={idx}>{o}</div>)}
@@ -481,7 +489,7 @@ export default function Zsb() {
                 </summary>
                 <div className="mt-3 space-y-2 border-t pt-3" style={{ borderColor: 'var(--panel-line)' }}>
                   <div className="whitespace-pre-wrap text-sm text-text-primary">{q.question_content}</div>
-                  {q.code_content && <pre className="code-block text-xs">{q.code_content}</pre>}
+                  {canShowCode(q) && <pre className="code-block text-xs">{q.code_content}</pre>}
                   {optionsOf(q.options_json).length > 0 && (
                     <div className="space-y-1 text-sm text-steel-300">
                       {optionsOf(q.options_json).map((o, idx) => <div key={idx}>{o}</div>)}
@@ -597,7 +605,7 @@ export default function Zsb() {
                       <span className="min-w-0 flex-1">{i + 1}. {q.question_content}</span>
                       <span className="tag-muted">{q.paper_score} 分</span>
                     </div>
-                    {q.code_content && <pre className="code-block mb-3 text-xs">{q.code_content}</pre>}
+                    {canShowCode(q) && <pre className="code-block mb-3 text-xs">{q.code_content}</pre>}
                     {isChoiceType(q.question_type) ? (
                       <div className="space-y-2">
                         {optionItems(q.options_json).map((o) => {

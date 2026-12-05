@@ -8,6 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models, question_banks
+from ..question_view import safe_code_content
 from ..auth import get_current_user
 from ..database import get_db
 
@@ -32,7 +33,7 @@ def _question_brief(q: models.Question, with_answer: bool = False) -> dict:
         "question_type": q.question_type,
         "difficulty": q.difficulty,
         "question_content": q.question_content,
-        "code_content": q.code_content or "",
+        "code_content": safe_code_content(q),
         "options_json": q.options_json or "[]",
         "tags_json": q.tags_json or "[]",
         "tags": json.loads(q.tags_json or "[]"),
