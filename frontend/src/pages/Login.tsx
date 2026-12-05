@@ -43,9 +43,18 @@ export default function Login() {
   const setR = (k: keyof RegisterPayload) => (v: string) => setReg((p) => ({ ...p, [k]: v }))
   const setL = (k: keyof LoginPayload) => (v: string) => setLogin((p) => ({ ...p, [k]: v }))
 
+  const trim = (v: string) => v.replace(/\u3000/g, ' ').trim()
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const data = mode === 'login' ? login : reg
+    if (mode === 'register') {
+      setReg((p) => ({ ...p, school: trim(p.school), major: trim(p.major), class_name: trim(p.class_name), real_name: trim(p.real_name), student_id: trim(p.student_id) }))
+    } else {
+      setLogin((p) => ({ ...p, real_name: trim(p.real_name), student_id: trim(p.student_id) }))
+    }
+    const data = mode === 'login'
+      ? { real_name: trim(login.real_name), student_id: trim(login.student_id), password: login.password.trim() }
+      : { ...reg, school: trim(reg.school), major: trim(reg.major), class_name: trim(reg.class_name), real_name: trim(reg.real_name), student_id: trim(reg.student_id), password: reg.password.trim() }
     const missing = mode === 'login'
       ? [!login.real_name && '姓名', !login.student_id && '学号', !login.password && '密码']
       : [!reg.school && '学校', !reg.major && '专业', !reg.student_id && '学号',
@@ -62,10 +71,22 @@ export default function Login() {
         : await authApi.register(data as RegisterPayload)
       localStorage.setItem('clo_token', res.data.access_token)
       localStorage.setItem('clo_user', JSON.stringify(res.data.user))
+      // 注册成功后把账号写进登录草稿：退出再登录时姓名/学号已填好，只需输密码
+      localStorage.setItem(LOGIN_KEY, JSON.stringify({
+        real_name: res.data.user.real_name || '',
+        student_id: res.data.user.student_id || res.data.user.username || '',
+        password: '',
+      }))
       toast(`欢迎回来，${res.data.user.real_name || res.data.user.username}`, 'success')
       navigate('/', { replace: true })
     } catch (err) {
-      toast((err as Error).message, 'error')
+      const msg = (err as Error).message
+      toast(msg, 'error')
+      // 学号已存在时自动切到登录页并填好姓名/学号，避免“注册完却登不上”的困惑
+      if (mode === 'register' && msg.includes('已注册')) {
+        setLogin({ real_name: trim(reg.real_name), student_id: trim(reg.student_id), password: '' })
+        setMode('login')
+      }
     } finally {
       setBusy(false)
     }

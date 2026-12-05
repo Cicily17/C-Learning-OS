@@ -2,9 +2,10 @@
 """C Learning OS 单端口服务：FastAPI API + 已构建前端 + 随包 SQLite 数据库。
 
 启动后会：
-1. 用 seed.db 初始化 data/app.db；发布新种子库时（指纹变化）自动重置，
-   保证重新发布后题库、试卷与演示账号与发行版一致；
-2. 挂载 /assets 静态资源，其余路径回退到 index.html（支持前端路由刷新）。
+1. 用 seed.db 初始化 data/app.db；
+2. 发布新种子库时（指纹变化）**保留原有用户账号与个人学习数据**，只刷新题库、
+   试卷、章节等公共内容，避免每次发布把注册用户清空导致「注册完登录不上」；
+3. 挂载 /assets 静态资源，其余路径回退到 index.html（支持前端路由刷新）。
 
 用法：
     python main.py            # 默认 8000 端口
@@ -13,6 +14,7 @@
 import hashlib
 import os
 import shutil
+import sqlite3
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -31,15 +33,129 @@ def _seed_signature(path: Path) -> str:
     return digest.hexdigest()
 
 
+# ---------------------------------------------------------------- 用户数据保留
+# 这些表属于「用户资产」，换题库时不能丢：账号、学习进度、练习/考试记录、收藏错题。
+USER_TABLES = [
+    "users",
+    "learning_records",
+    "practice_sessions",
+    "practice_answers",
+    "exam_sessions",
+    "exam_answers",
+    "wrong_questions",
+    "favorites",
+    "user_progress",
+    "user_achievements",
+    "user_daily_tasks",
+    "zsb_checkins",
+]
+
+# 依赖公共内容主键的表：保留前先过滤掉指向已不存在的题目/试卷/知识点的行
+_REQUIRES = {
+    "practice_answers": [("question_id", "questions")],
+    "exam_answers": [("question_id", "questions")],
+    "wrong_questions": [("question_id", "questions")],
+    "learning_records": [("kp_id", "knowledge_points")],
+    "exam_sessions": [("paper_id", "exam_papers")],
+    "user_progress": [("kp_id", "knowledge_points")],
+}
+
+
+def _table_exists(conn: sqlite3.Connection, name: str) -> bool:
+    row = conn.execute(
+        "select 1 from sqlite_master where type='table' and name=?", (name,)
+    ).fetchone()
+    return bool(row)
+
+
+def _columns(conn: sqlite3.Connection, name: str) -> list[str]:
+    return [r[1] for r in conn.execute(f'PRAGMA table_info("{name}")')]
+
+
+def _dump_user_data(path: Path) -> dict[str, list[dict]]:
+    """把旧库里的用户数据读成 python 结构（表不存在或读失败就跳过）。"""
+    snapshot: dict[str, list[dict]] = {}
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    try:
+        for table in USER_TABLES:
+            if not _table_exists(conn, table):
+                continue
+            try:
+                rows = [dict(r) for r in conn.execute(f'select * from "{table}"')]
+            except sqlite3.DatabaseError:
+                continue
+            snapshot[table] = rows
+    finally:
+        conn.close()
+    return snapshot
+
+
+def _restore_user_data(path: Path, snapshot: dict[str, list[dict]]) -> tuple[int, int]:
+    """把快照写回新库；保留账号与会话，丢弃指向已删除题目/试卷的明细行。"""
+    kept = dropped = 0
+    conn = sqlite3.connect(path)
+    try:
+        conn.execute("PRAGMA foreign_keys=OFF")
+        ids = {}
+        for ref_table in {t for pairs in _REQUIRES.values() for _, t in pairs}:
+            if _table_exists(conn, ref_table):
+                ids[ref_table] = {r[0] for r in conn.execute(f'select id from "{ref_table}"')}
+        for table, rows in snapshot.items():
+            if not rows or not _table_exists(conn, table):
+                continue
+            target_cols = set(_columns(conn, table))
+            refs = _REQUIRES.get(table, [])
+            for row in rows:
+                if any(
+                    row.get(col) is not None
+                    and ref_table in ids
+                    and row.get(col) not in ids[ref_table]
+                    for col, ref_table in refs
+                ):
+                    dropped += 1
+                    continue
+                use = [c for c in row if c in target_cols]
+                if not use:
+                    continue
+                cols_sql = ",".join('"' + c + '"' for c in use)
+                marks_sql = ",".join("?" for _ in use)
+                sql = f'INSERT OR IGNORE INTO "{table}" ({cols_sql}) VALUES ({marks_sql})'
+                cur = conn.execute(sql, [row[c] for c in use])
+                if cur.rowcount:
+                    kept += 1
+        conn.commit()
+    finally:
+        conn.close()
+    return kept, dropped
+
+
+def _reset_db_with_user_data(snapshot: dict[str, list[dict]] | None) -> None:
+    for suffix in ("-wal", "-shm"):
+        sidecar = DB.with_name(DB.name + suffix)
+        if sidecar.exists():
+            sidecar.unlink()
+    shutil.copyfile(SEED, DB)
+    if not snapshot:
+        return
+    try:
+        kept, dropped = _restore_user_data(DB, snapshot)
+        print(f"[seed] 题库已更新，保留用户数据 {kept} 行，丢弃失效明细 {dropped} 行", flush=True)
+    except Exception as exc:  # 迁移失败也不能让服务起不来，宁可只丢历史记录
+        print(f"[seed] 用户数据迁移失败（已继续启动）：{exc}", flush=True)
+
+
 if SEED.exists():
     signature = _seed_signature(SEED)
     previous = SEED_SIG.read_text(encoding="utf-8").strip() if SEED_SIG.exists() else ""
     if not DB.exists() or previous != signature:
-        for suffix in ("-wal", "-shm"):
-            sidecar = DB.with_name(DB.name + suffix)
-            if sidecar.exists():
-                sidecar.unlink()
-        shutil.copyfile(SEED, DB)
+        snapshot = None
+        if DB.exists():
+            try:
+                snapshot = _dump_user_data(DB)
+            except Exception as exc:
+                print(f"[seed] 旧库读取失败，跳过用户数据迁移：{exc}", flush=True)
+        _reset_db_with_user_data(snapshot)
         SEED_SIG.write_text(signature, encoding="utf-8")
 
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{DB.as_posix()}")

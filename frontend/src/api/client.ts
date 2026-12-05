@@ -22,10 +22,35 @@ api.interceptors.response.use(
       localStorage.removeItem('clo_user')
       if (window.location.pathname !== '/login') window.location.href = '/login'
     }
-    const detail = error.response?.data?.detail
-    return Promise.reject(new Error(typeof detail === 'string' ? detail : '请求失败，请稍后重试'))
+    return Promise.reject(new Error(readError(error)))
   },
 )
+
+const FIELD_NAMES: Record<string, string> = {
+  school: '学校', major: '专业', class_name: '班级',
+  real_name: '姓名', student_id: '学号', password: '密码',
+}
+
+/** 把后端错误统一成一句人话：字符串 detail 直接用，Pydantic 校验数组翻译成字段提示。 */
+function readError(error: { response?: { status?: number; data?: { detail?: unknown } } }): string {
+  const detail = error.response?.data?.detail
+  if (typeof detail === 'string' && detail.trim()) return detail
+  if (Array.isArray(detail)) {
+    const parts = detail.slice(0, 3).map((item) => {
+      const loc = Array.isArray((item as { loc?: unknown[] }).loc) ? (item as { loc: unknown[] }).loc : []
+      const field = String(loc[loc.length - 1] ?? '')
+      const msg = String((item as { msg?: string }).msg || '格式不正确')
+      const label = FIELD_NAMES[field] || field
+      if (msg.includes('at least') && /password/i.test(field)) return `${label}至少 6 位`
+      if (msg.includes('at least')) return `${label}太短了`
+      if (msg.includes('missing')) return `请填写${label}`
+      return `${label}：${msg}`
+    })
+    if (parts.length) return parts.join('；')
+  }
+  if (error.response?.status === 401) return '登录已过期，请重新登录'
+  return '请求失败，请稍后重试'
+}
 
 export type RegisterPayload = {
   school: string
