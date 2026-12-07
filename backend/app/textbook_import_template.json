@@ -1,0 +1,41 @@
+[
+  {
+    "question_id": "TBEX_CUSTOM_01",
+    "kind": "example",
+    "book_chapter": "第1~3章 顺序程序设计",
+    "chapter_code": "CH02",
+    "kp_code": "CH02-05",
+    "title": "自定义教材原题示例（例题）",
+    "question_type": "编程题",
+    "difficulty": "入门",
+    "question_content": "【原题导入模板】输入两个整数 a 和 b，输出它们的和。",
+    "options": [],
+    "correct_answer": "#include <stdio.h>\n\nint main(void) {\n    int a = 0, b = 0;\n    if (scanf(\"%d %d\", &a, &b) == 2) {\n        printf(\"%d\\n\", a + b);\n    }\n    return 0;\n}\n",
+    "example_code": "#include <stdio.h>\n\nint main(void) {\n    int a = 3, b = 5;\n    printf(\"sum = %d\\n\", a + b);\n    return 0;\n}\n",
+    "explanation": "请替换为教材对应解析。",
+    "score": 2,
+    "extra_tags": ["原题导入"]
+  },
+  {
+    "question_id": "TBHW_CUSTOM_01",
+    "kind": "homework",
+    "book_chapter": "第4章 选择结构程序设计",
+    "chapter_code": "CH04",
+    "kp_code": "CH04-02",
+    "title": "自定义教材原题示例（课后作业）",
+    "question_type": "单项选择题",
+    "difficulty": "入门",
+    "question_content": "【原题导入模板】以下哪个关系表达式在 a=3, b=5 时值为 1？",
+    "code_content": "",
+    "options": [
+      {"key": "A", "text": "a > b"},
+      {"key": "B", "text": "a == b"},
+      {"key": "C", "text": "a < b"},
+      {"key": "D", "text": "a >= b"}
+    ],
+    "correct_answer": "C",
+    "explanation": "3 < 5 成立，关系表达式结果为 1。",
+    "score": 1,
+    "extra_tags": ["原题导入"]
+  }
+]

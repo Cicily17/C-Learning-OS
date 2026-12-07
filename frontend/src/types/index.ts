@@ -44,6 +44,9 @@ export interface KnowledgePoint {
   progress_pct: number
   mastered: boolean
   favorited: boolean
+  textbook_example_count?: number
+  textbook_homework_count?: number
+  textbook_example_titles?: string[]
 }
 
 export interface Question {
@@ -168,4 +171,44 @@ export interface ToastMessage {
   id: number
   text: string
   kind: 'success' | 'error' | 'info'
+}
+
+export interface TextbookChapterStat {
+  name: string
+  total: number
+  example_count: number
+  homework_count: number
+}
+
+export interface TextbookItem {
+  id: string
+  question_id: string
+  kind: 'example' | 'homework'
+  kind_label: string
+  title: string
+  book_chapter: string
+  chapter_id: string
+  chapter_code: string
+  chapter_name: string
+  knowledge_point_id: string
+  knowledge_point_code: string
+  knowledge_point_name: string
+  question_type: string
+  difficulty: string
+  question_content: string
+  code_content: string
+  correct_answer: string
+  explanation: string
+  options_json: string
+  tags: string[]
+  score: number
+}
+
+export interface TextbookListResponse {
+  book: string
+  total: number
+  example_count: number
+  homework_count: number
+  book_chapters: TextbookChapterStat[]
+  items: TextbookItem[]
 }

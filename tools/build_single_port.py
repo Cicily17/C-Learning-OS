@@ -38,6 +38,7 @@ TABLES_ORDER = [
     "QuestionOption",
     "ExamPaper",
     "ExamQuestion",
+    "ExamAnswerKey",
     "DailyTask",
     "Achievement",
 ]

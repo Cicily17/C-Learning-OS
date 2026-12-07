@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""联网排行榜：取自真实练习/考试记录，三种榜单共用一份聚合数据。"""
+"""联网排行榜：仅统计真实注册账号的实时学习/练习/考试记录（无任何虚拟账号）。"""
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query
@@ -12,7 +12,17 @@ from ..database import get_db
 
 router = APIRouter(prefix="/api/leaderboard", tags=["leaderboard"])
 
-MIN_ATTEMPTS = 5  # 正确率榜最少答题数，避免 1 题 100% 霸榜
+MIN_ATTEMPTS = 5  # 正确率榜满 5 题后获得正式上榜资格，避免 1 题 100% 霸榜
+
+
+def _is_real_account(u: models.User) -> bool:
+    sid = (u.student_id or "").strip()
+    name = (u.real_name or "").strip()
+    if not sid or not name:
+        return False
+    if sid.upper().startswith("DEMO") or name.startswith("演示·"):
+        return False
+    return True
 
 
 def _display_name(u: models.User) -> str:
@@ -23,8 +33,9 @@ def _display_name(u: models.User) -> str:
     return name or sid or "同学"
 
 
-def _aggregate(db: Session) -> dict[str, dict]:
+def _aggregate(db: Session, current_user: models.User) -> dict[str, dict]:
     users = db.query(models.User).filter(models.User.status == "active").all()
+    real_users = [u for u in users if _is_real_account(u) or u.id == current_user.id]
     stats: dict[str, dict] = {
         u.id: {
             "user_id": u.id,
@@ -37,7 +48,7 @@ def _aggregate(db: Session) -> dict[str, dict]:
             "correct": 0,
             "graded": 0,
         }
-        for u in users
+        for u in real_users
     }
 
     for row in db.query(
@@ -82,6 +93,7 @@ def _aggregate(db: Session) -> dict[str, dict]:
     for s in stats.values():
         s["accuracy"] = round(s["correct"] / s["graded"] * 100, 1) if s["graded"] else 0.0
         s["duration_minutes"] = round(s["duration"] / 60)
+        s["qualified"] = s["graded"] >= MIN_ATTEMPTS
     return stats
 
 
@@ -92,18 +104,16 @@ def leaderboard(
     db: Session = Depends(get_db),
     user: models.User = Depends(get_current_user),
 ):
-    stats = _aggregate(db)
+    stats = _aggregate(db, user)
+    eligible = list(stats.values())
     if type == "accuracy":
-        eligible = [s for s in stats.values() if s["graded"] >= MIN_ATTEMPTS]
-        key = lambda s: (s["accuracy"], s["graded"])
+        key = lambda s: (s["qualified"], s["accuracy"], s["graded"], s["level"])
         unit = "%"
     elif type == "count":
-        eligible = [s for s in stats.values() if s["answered"] > 0]
-        key = lambda s: s["answered"]
+        key = lambda s: (s["answered"], s["correct"], s["duration"], s["level"])
         unit = "题"
     else:
-        eligible = [s for s in stats.values() if s["duration"] > 0]
-        key = lambda s: s["duration"]
+        key = lambda s: (s["duration"], s["answered"], s["level"])
         unit = "分钟"
 
     ranked = sorted(eligible, key=key, reverse=True)

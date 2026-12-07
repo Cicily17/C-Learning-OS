@@ -3,16 +3,50 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..auth import get_current_user
 from ..database import get_db
+from ..question_view import safe_code_content
+from ..textbook_tan5_data import (
+    BOOK_CHAPTERS,
+    BOOK_TAG,
+    BOOK_TITLE,
+    EXAMPLE_TAG,
+    HOMEWORK_TAG,
+    SYNC_TAG,
+)
 
 router = APIRouter(prefix="/api/learning", tags=["learning"])
 
 
-def _kp_out(db: Session, kp: models.KnowledgePoint, user: models.User) -> schemas.KnowledgePointOut:
+def _kp_textbook_meta(db: Session, kp_id: Optional[str] = None) -> dict[str, dict]:
+    """统计每个知识点对应的教材例题/作业数量与例题标题（单次遍历，避免 N+1 查询）。"""
+    meta: dict[str, dict] = {}
+    for q, _tags, item_kind, _bchap, title in _textbook_rows(db):
+        if kp_id and q.knowledge_point_id != kp_id:
+            continue
+        bucket = meta.setdefault(
+            q.knowledge_point_id,
+            {"example_count": 0, "homework_count": 0, "example_titles": []},
+        )
+        if item_kind == "example":
+            bucket["example_count"] += 1
+            if title not in bucket["example_titles"]:
+                bucket["example_titles"].append(title)
+        else:
+            bucket["homework_count"] += 1
+    return meta
+
+
+def _kp_out(
+    db: Session,
+    kp: models.KnowledgePoint,
+    user: models.User,
+    tb_meta: Optional[dict] = None,
+) -> schemas.KnowledgePointOut:
     progress = (
         db.query(models.UserProgress)
         .filter(models.UserProgress.user_id == user.id, models.UserProgress.kp_id == kp.id)
@@ -33,6 +67,10 @@ def _kp_out(db: Session, kp: models.KnowledgePoint, user: models.User) -> schema
         data.progress_pct = progress.progress_pct or 0
         data.mastered = progress.status == "mastered"
     data.favorited = fav is not None
+    if tb_meta:
+        data.textbook_example_count = tb_meta["example_count"]
+        data.textbook_homework_count = tb_meta["homework_count"]
+        data.textbook_example_titles = tb_meta["example_titles"]
     return data
 
 
@@ -70,7 +108,8 @@ def list_kps(
             | (models.KnowledgePoint.code.like(like))
         )
     kps = query.order_by(models.Chapter.order_index, models.KnowledgePoint.order_index).all()
-    return [_kp_out(db, kp, user) for kp in kps]
+    tb_map = _kp_textbook_meta(db)
+    return [_kp_out(db, kp, user, tb_map.get(kp.id)) for kp in kps]
 
 
 @router.get("/knowledge-points/{kp_id}", response_model=schemas.KnowledgePointOut)
@@ -78,7 +117,7 @@ def get_kp(kp_id: str, db: Session = Depends(get_db), user: models.User = Depend
     kp = db.query(models.KnowledgePoint).filter(models.KnowledgePoint.id == kp_id).first()
     if not kp:
         raise HTTPException(status_code=404, detail="知识点不存在")
-    return _kp_out(db, kp, user)
+    return _kp_out(db, kp, user, _kp_textbook_meta(db, kp_id=kp.id).get(kp.id))
 
 
 @router.put("/knowledge-points/{kp_id}/progress", response_model=schemas.MessageOut)
@@ -255,3 +294,194 @@ def dashboard(db: Session = Depends(get_db), user: models.User = Depends(get_cur
         studied_kp_count=studied_kp, total_kp_count=total_kp,
         mastery_rate=round(mastery_rate, 1), recent_records=recent, trend=trend,
     )
+
+
+class TextbookPracticeIn(BaseModel):
+    question_ids: list[str] = Field(default_factory=list)
+    chapter_id: Optional[str] = None
+    kp_id: Optional[str] = None
+    kind: Optional[str] = None
+    book_chapter: Optional[str] = None
+    title: Optional[str] = None
+
+
+def _parse_tags(raw: Optional[str]) -> list[str]:
+    try:
+        vals = json.loads(raw or "[]")
+        return [str(v) for v in vals] if isinstance(vals, list) else []
+    except (ValueError, TypeError):
+        return []
+
+
+def _textbook_rows(db: Session) -> list[tuple[models.Question, list[str], str, str, str]]:
+    """查询全部激活的教材同步题，返回 (Question, tags, kind, book_chapter, title)。"""
+    rows = db.query(models.Question).filter(models.Question.status == "active").all()
+    chapter_rank = {name: i for i, name in enumerate(BOOK_CHAPTERS)}
+    picked = []
+    for q in rows:
+        tags = _parse_tags(q.tags_json)
+        if SYNC_TAG not in tags and BOOK_TAG not in tags:
+            continue
+        kind = "example" if EXAMPLE_TAG in tags or q.question_id.startswith("TBEX") else "homework"
+        book_chapter = next((t for t in tags if t in chapter_rank), tags[3] if len(tags) > 3 else "其他章节")
+        title = tags[4] if len(tags) > 4 else q.question_content.splitlines()[0][:60]
+        picked.append((q, tags, kind, book_chapter, title))
+    picked.sort(key=lambda r: (
+        chapter_rank.get(r[3], 999),
+        0 if r[2] == "example" else 1,
+        r[0].question_id,
+    ))
+    return picked
+
+
+@router.get("/textbook/items", response_model=dict)
+def list_textbook_items(
+    chapter_id: Optional[str] = None,
+    kp_id: Optional[str] = None,
+    kind: Optional[str] = None,
+    book_chapter: Optional[str] = None,
+    keyword: Optional[str] = None,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    all_rows = _textbook_rows(db)
+    ch_map = {c.id: c for c in db.query(models.Chapter).all()}
+    kp_map = {k.id: k for k in db.query(models.KnowledgePoint).all()}
+
+    # 教材章节目录计数始终基于全量教材同步题，便于侧栏展示各章数量
+    chap_stats: dict[str, dict] = {
+        name: {"name": name, "total": 0, "example_count": 0, "homework_count": 0}
+        for name in BOOK_CHAPTERS
+    }
+    for _q, _tags, item_kind, bchap, _title in all_rows:
+        bucket = chap_stats.setdefault(bchap, {"name": bchap, "total": 0, "example_count": 0, "homework_count": 0})
+        bucket["total"] += 1
+        if item_kind == "example":
+            bucket["example_count"] += 1
+        else:
+            bucket["homework_count"] += 1
+
+    filtered = []
+    kw = (keyword or "").strip().lower()
+    for q, tags, item_kind, bchap, title in all_rows:
+        if chapter_id and q.chapter_id != chapter_id:
+            continue
+        if kp_id and q.knowledge_point_id != kp_id:
+            continue
+        if kind in ("example", "homework") and item_kind != kind:
+            continue
+        if book_chapter and bchap != book_chapter:
+            continue
+        if kw:
+            ch = ch_map.get(q.chapter_id)
+            kp = kp_map.get(q.knowledge_point_id)
+            haystack = " ".join([
+                q.question_id or "",
+                title,
+                bchap,
+                q.question_content or "",
+                ch.name if ch else "",
+                kp.name if kp else "",
+            ]).lower()
+            if kw not in haystack:
+                continue
+        ch = ch_map.get(q.chapter_id)
+        kp = kp_map.get(q.knowledge_point_id)
+        filtered.append({
+            "id": q.id,
+            "question_id": q.question_id,
+            "kind": item_kind,
+            "kind_label": EXAMPLE_TAG if item_kind == "example" else HOMEWORK_TAG,
+            "title": title,
+            "book_chapter": bchap,
+            "chapter_id": q.chapter_id,
+            "chapter_code": ch.code if ch else "",
+            "chapter_name": ch.name if ch else "",
+            "knowledge_point_id": q.knowledge_point_id,
+            "knowledge_point_code": kp.code if kp else "",
+            "knowledge_point_name": kp.name if kp else "",
+            "question_type": q.question_type,
+            "difficulty": q.difficulty,
+            "question_content": q.question_content,
+            "code_content": safe_code_content(q),
+            "correct_answer": q.correct_answer,
+            "explanation": q.explanation or "",
+            "options_json": q.options_json or "[]",
+            "tags": tags,
+            "score": q.score,
+        })
+
+    ex_count = sum(1 for item in filtered if item["kind"] == "example")
+    hw_count = len(filtered) - ex_count
+    return {
+        "book": BOOK_TITLE,
+        "total": len(filtered),
+        "example_count": ex_count,
+        "homework_count": hw_count,
+        "book_chapters": [s for s in chap_stats.values() if s["total"] > 0],
+        "items": filtered,
+    }
+
+
+@router.post("/textbook/practice", response_model=dict)
+def start_textbook_practice(
+    payload: TextbookPracticeIn,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    """将筛选后的教材例题/作业直接转为一次真实练习会话。"""
+    all_rows = _textbook_rows(db)
+    if payload.question_ids:
+        wanted = set(payload.question_ids)
+        by_id = {q.id: q for q, *_ in all_rows}
+        by_qid = {q.question_id: q for q, *_ in all_rows}
+        picked = []
+        seen = set()
+        for key in payload.question_ids:
+            q = by_id.get(key) or by_qid.get(key)
+            if q and q.id not in seen:
+                picked.append(q)
+                seen.add(q.id)
+        if not picked:
+            picked = [q for q, *_ in all_rows if q.id in wanted or q.question_id in wanted]
+    else:
+        picked = []
+        for q, _tags, item_kind, bchap, _title in all_rows:
+            if payload.chapter_id and q.chapter_id != payload.chapter_id:
+                continue
+            if payload.kp_id and q.knowledge_point_id != payload.kp_id:
+                continue
+            if payload.kind in ("example", "homework") and item_kind != payload.kind:
+                continue
+            if payload.book_chapter and bchap != payload.book_chapter:
+                continue
+            picked.append(q)
+
+    if not picked:
+        raise HTTPException(status_code=409, detail="当前筛选条件下暂无教材题目")
+
+    session_title = payload.title or f"{BOOK_TITLE} · 同步练习"
+    config = {
+        "source": "textbook_tan5",
+        "book": BOOK_TITLE,
+        "title": session_title,
+        "book_chapter": payload.book_chapter or "",
+        "kind": payload.kind or "",
+        "chapter_ids": [payload.chapter_id] if payload.chapter_id else [],
+        "knowledge_point_ids": [payload.kp_id] if payload.kp_id else [],
+        "difficulties": [],
+        "question_types": [],
+        "count": len(picked),
+    }
+    session = models.PracticeSession(
+        user_id=user.id,
+        config_json=json.dumps(config, ensure_ascii=False),
+        total_count=len(picked),
+        time_limit_seconds=None,
+    )
+    db.add(session)
+    db.flush()
+    for q in picked:
+        db.add(models.PracticeAnswer(session_id=session.id, question_id=q.id))
+    db.commit()
+    return {"session_id": session.id, "question_count": len(picked), "title": session_title}

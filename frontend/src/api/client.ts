@@ -93,6 +93,16 @@ export const learningApi = {
   toggleFavorite: (data: { target_type: string; target_id: string }) => api.post('/learning/favorites', data),
   favorites: () => api.get('/learning/favorites'),
   dashboard: () => api.get('/learning/dashboard'),
+  textbookItems: (params?: { chapter_id?: string; kp_id?: string; kind?: string; book_chapter?: string; keyword?: string }) =>
+    api.get('/learning/textbook/items', { params }),
+  startTextbookPractice: (data: {
+    question_ids?: string[]
+    chapter_id?: string
+    kp_id?: string
+    kind?: string
+    book_chapter?: string
+    title?: string
+  }) => api.post('/learning/textbook/practice', data),
 }
 
 export const practiceApi = {

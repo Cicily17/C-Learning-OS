@@ -81,6 +81,9 @@ class KnowledgePointOut(BaseModel):
     progress_pct: int = 0
     mastered: bool = False
     favorited: bool = False
+    textbook_example_count: int = 0
+    textbook_homework_count: int = 0
+    textbook_example_titles: list[str] = Field(default_factory=list)
 
     class Config:
         from_attributes = True
