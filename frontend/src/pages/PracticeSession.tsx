@@ -9,6 +9,7 @@ import { aiApi, practiceApi } from '../api/client'
 import { AnswerText } from '../components/AnswerText'
 import { Panel, ProgressBar, useToast } from '../components/Layout'
 import CodeAnswerWorkspace from '../components/CodeAnswerWorkspace'
+import { PracticeAiPanel } from '../components/PracticeAiPanel'
 import type { Question } from '../types'
 import { useAppTheme } from '../theme'
 
@@ -228,7 +229,7 @@ export default function PracticeSession() {
           )}
         </div>
       ) : (
-      <div className="grid gap-4 xl:grid-cols-[210px_1fr_260px]">
+      <div className="grid gap-4 xl:grid-cols-[200px_1fr_340px]">
         <Panel title="题目导航" className="h-fit">
           <div className="magnet-grid grid grid-cols-5 gap-1.5">
             {questions.map((item, i) => (
@@ -333,6 +334,13 @@ export default function PracticeSession() {
               提示不直接给出答案。配置大模型密钥后可切换为 AI 生成提示。
             </p>
           </Panel>
+
+          <PracticeAiPanel
+            questionCode={q.question_id}
+            questionText={q.question_content}
+            code={q.code_content || answers[q.id] || ''}
+            topic={q.knowledge_point_name || q.question_type}
+          />
 
           <Panel title="参考答案">
             {revealed ? (

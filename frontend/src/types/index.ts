@@ -173,11 +173,21 @@ export interface ToastMessage {
   kind: 'success' | 'error' | 'info'
 }
 
+export interface AttemptStatus {
+  attempted: boolean
+  attempt_count: number
+  correct_count: number
+  last_is_correct: boolean | null
+  last_user_answer: string
+  last_attempted_at: string | null
+}
+
 export interface TextbookChapterStat {
   name: string
   total: number
   example_count: number
   homework_count: number
+  attempted_count?: number
 }
 
 export interface TextbookItem {
@@ -202,6 +212,7 @@ export interface TextbookItem {
   options_json: string
   tags: string[]
   score: number
+  attempt?: AttemptStatus
 }
 
 export interface TextbookListResponse {
@@ -209,6 +220,9 @@ export interface TextbookListResponse {
   total: number
   example_count: number
   homework_count: number
+  practiced_count?: number
+  total_practiced_count?: number
+  total_all_count?: number
   book_chapters: TextbookChapterStat[]
   items: TextbookItem[]
 }

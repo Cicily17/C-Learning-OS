@@ -74,8 +74,18 @@ export const zsbApi = {
   papers: (params?: { year?: string; keyword?: string; region?: string; school?: string }) => api.get('/zsb/papers', { params }),
   paper: (id: string) => api.get(`/zsb/papers/${id}`),
   practicePaper: (id: string) => api.post(`/zsb/papers/${id}/practice`),
-  questions: (params?: { keyword?: string; difficulty?: string; region?: string; school?: string; topic?: string; page?: number; size?: number }) =>
-    api.get('/zsb/questions', { params }),
+  submitOnlinePaper: (id: string, data: { answers: Record<string, string>; duration_seconds?: number }) =>
+    api.post(`/zsb/papers/${id}/submit-online`, data),
+  questions: (params?: {
+    keyword?: string
+    difficulty?: string
+    region?: string
+    school?: string
+    topic?: string
+    status?: string
+    page?: number
+    size?: number
+  }) => api.get('/zsb/questions', { params }),
   checkin: () => api.get('/zsb/checkin'),
   doCheckin: () => api.post('/zsb/checkin'),
 }
@@ -93,16 +103,42 @@ export const learningApi = {
   toggleFavorite: (data: { target_type: string; target_id: string }) => api.post('/learning/favorites', data),
   favorites: () => api.get('/learning/favorites'),
   dashboard: () => api.get('/learning/dashboard'),
-  textbookItems: (params?: { chapter_id?: string; kp_id?: string; kind?: string; book_chapter?: string; keyword?: string }) =>
-    api.get('/learning/textbook/items', { params }),
+  textbookItems: (params?: {
+    chapter_id?: string
+    kp_id?: string
+    kind?: string
+    book_chapter?: string
+    keyword?: string
+    status?: string
+  }) => api.get('/learning/textbook/items', { params }),
   startTextbookPractice: (data: {
     question_ids?: string[]
     chapter_id?: string
     kp_id?: string
     kind?: string
     book_chapter?: string
+    difficulty?: string
+    question_type?: string
+    keyword?: string
+    count?: number
+    shuffle?: boolean
+    time_limit_minutes?: number | null
     title?: string
   }) => api.post('/learning/textbook/practice', data),
+  startTextbookExam: (data: {
+    question_ids?: string[]
+    chapter_id?: string
+    kp_id?: string
+    kind?: string
+    book_chapter?: string
+    difficulty?: string
+    question_type?: string
+    keyword?: string
+    count?: number
+    shuffle?: boolean
+    time_limit_minutes?: number | null
+    title?: string
+  }) => api.post('/learning/textbook/exam', data),
 }
 
 export const practiceApi = {

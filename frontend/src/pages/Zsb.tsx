@@ -1,29 +1,41 @@
-import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   GraduationCap, CalendarCheck2, Flame, FileText, Search, Play,
-  ClipboardCheck, ChevronLeft, ChevronRight, X, BookOpenCheck, MapPin,
+  ClipboardCheck, ChevronLeft, ChevronRight, X, BookOpenCheck, MapPin, BookMarked,
 } from 'lucide-react'
 import { Heading } from '@astryxdesign/core/Heading'
 import { Text } from '@astryxdesign/core/Text'
 import { Button } from '@astryxdesign/core/Button'
-import { examsApi, practiceApi, zsbApi } from '../api/client'
+import { examsApi, learningApi, practiceApi, zsbApi } from '../api/client'
 import { useToast } from '../components/Layout'
 import { MascotMark } from '../components/Brand'
+import { TextbookItemCard } from '../components/TextbookItemCard'
+import type { AttemptStatus, TextbookItem, TextbookListResponse } from '../types'
 
 type Paper = {
   id: string; name: string; year: string; region: string; school: string
   kind: string; note: string; question_count: number
-  total_score: number; duration_minutes: number; attempts: number; tags: string[]
+  total_score: number; duration_minutes: number; attempts: number
+  last_accuracy?: number | null; last_at?: string | null; tags: string[]
 }
 type Q = {
   id: string; question_id: string; question_type: string; difficulty: string
   question_content: string; code_content: string; options_json: string
   tags: string[]; correct_answer: string; explanation: string; paper_score?: number
+  attempt?: AttemptStatus
+}
+
+function AttemptBadge({ attempt }: { attempt?: AttemptStatus }) {
+  if (!attempt?.attempted) return <span className="tag-muted">未作答</span>
+  if (attempt.last_is_correct === true) return <span className="tag-neon">已答对 · {attempt.attempt_count}次</span>
+  if (attempt.last_is_correct === false) return <span className="tag-danger">曾答错 · {attempt.attempt_count}次</span>
+  return <span className="tag-learn">已作答 · {attempt.attempt_count}次</span>
 }
 
 const TABS = [
   { key: 'beijing', label: '北京考区', icon: MapPin },
+  { key: 'textbook', label: '教材刷题（谭浩强第5版）', icon: BookMarked },
   { key: 'papers', label: '历年试卷', icon: FileText },
   { key: 'questions', label: '习题翻找', icon: Search },
   { key: 'training', label: '专项练习 / 考试', icon: BookOpenCheck },
@@ -102,58 +114,108 @@ export default function Zsb() {
   const [keyword, setKeyword] = useState('')
   const [qs, setQs] = useState<Q[]>([])
   const [qTotal, setQTotal] = useState(0)
+  const [qAttempted, setQAttempted] = useState(0)
   const [qPage, setQPage] = useState(1)
   const [qKeyword, setQKeyword] = useState('')
   const [qDifficulty, setQDifficulty] = useState('')
+  const [qStatus, setQStatus] = useState('')
   const [bjSchool, setBjSchool] = useState('')
   const [bjTopic, setBjTopic] = useState('')
   const [bjPapers, setBjPapers] = useState<Paper[]>([])
   const [bjQs, setBjQs] = useState<Q[]>([])
   const [bjTotal, setBjTotal] = useState(0)
+  const [bjAttempted, setBjAttempted] = useState(0)
   const [bjPage, setBjPage] = useState(1)
   const [openPaper, setOpenPaper] = useState<{ paper: any; questions: Q[] } | null>(null)
   const [paperAnswers, setPaperAnswers] = useState<Record<string, string>>({})
   const [paperSubmitted, setPaperSubmitted] = useState(false)
+  const [paperSessionId, setPaperSessionId] = useState<string | null>(null)
+  const [paperSyncBusy, setPaperSyncBusy] = useState(false)
   const [paperTab, setPaperTab] = useState<'answer' | 'hint' | 'key'>('answer')
+  const paperOpenedAtRef = useRef<number>(Date.now())
   const [busy, setBusy] = useState(false)
   const [count, setCount] = useState(10)
   const [minutes, setMinutes] = useState(15)
   const [examMinutes, setExamMinutes] = useState(60)
+  const [tbData, setTbData] = useState<TextbookListResponse | null>(null)
+  const [tbChapter, setTbChapter] = useState('')
+  const [tbKind, setTbKind] = useState<'all' | 'homework' | 'example'>('all')
+  const [tbStatus, setTbStatus] = useState('')
+  const [tbDiff, setTbDiff] = useState('')
+  const [tbType, setTbType] = useState('')
+  const [tbKeyword, setTbKeyword] = useState('')
+  const [tbPage, setTbPage] = useState(1)
+  const [tbCount, setTbCount] = useState(20)
+  const [tbMinutes, setTbMinutes] = useState(30)
 
   const loadOverview = useCallback(() => {
     zsbApi.overview().then((r) => setOverview(r.data)).catch(() => {})
     zsbApi.checkin().then((r) => setCheckin(r.data)).catch(() => {})
   }, [])
 
-  useEffect(() => { loadOverview() }, [loadOverview])
-
-  useEffect(() => {
+  const loadPapers = useCallback(() => {
     zsbApi.papers({ year: year || undefined, keyword: keyword || undefined })
       .then((r) => { setPapers(r.data.items); setYears(r.data.years) })
       .catch((e) => toast(e.message, 'error'))
   }, [year, keyword, toast])
 
-  useEffect(() => {
+  const loadQuestions = useCallback(() => {
     if (tab !== 'questions') return
-    zsbApi.questions({ keyword: qKeyword || undefined, difficulty: qDifficulty || undefined, page: qPage, size: 12 })
-      .then((r) => { setQs(r.data.items); setQTotal(r.data.total) })
+    zsbApi.questions({
+      keyword: qKeyword || undefined,
+      difficulty: qDifficulty || undefined,
+      status: qStatus || undefined,
+      page: qPage,
+      size: 12,
+    })
+      .then((r) => {
+        setQs(r.data.items)
+        setQTotal(r.data.total)
+        setQAttempted(r.data.attempted_count ?? 0)
+      })
       .catch((e) => toast(e.message, 'error'))
-  }, [tab, qKeyword, qDifficulty, qPage, toast])
+  }, [tab, qKeyword, qDifficulty, qStatus, qPage, toast])
 
-  useEffect(() => {
+  const loadBeijingPapers = useCallback(() => {
     if (tab !== 'beijing') return
     zsbApi.papers({ region: '北京', school: bjSchool || undefined })
       .then((r) => setBjPapers(r.data.items))
       .catch((e) => toast(e.message, 'error'))
   }, [tab, bjSchool, toast])
 
-  useEffect(() => {
+  const loadBeijingQuestions = useCallback(() => {
     if (tab !== 'beijing') return
-    zsbApi.questions({ region: '北京', school: bjSchool || undefined,
-      topic: bjTopic || undefined, page: bjPage, size: 12 })
-      .then((r) => { setBjQs(r.data.items); setBjTotal(r.data.total) })
+    zsbApi.questions({
+      region: '北京',
+      school: bjSchool || undefined,
+      topic: bjTopic || undefined,
+      keyword: qKeyword || undefined,
+      difficulty: qDifficulty || undefined,
+      status: qStatus || undefined,
+      page: bjPage,
+      size: 12,
+    })
+      .then((r) => {
+        setBjQs(r.data.items)
+        setBjTotal(r.data.total)
+        setBjAttempted(r.data.attempted_count ?? 0)
+      })
       .catch((e) => toast(e.message, 'error'))
-  }, [tab, bjSchool, bjTopic, bjPage, qKeyword, qDifficulty, toast])
+  }, [tab, bjSchool, bjTopic, bjPage, qKeyword, qDifficulty, qStatus, toast])
+
+  useEffect(() => { loadOverview() }, [loadOverview])
+
+  useEffect(() => {
+    if (tab !== 'textbook') return
+    learningApi.textbookItems()
+      .then((r) => setTbData(r.data))
+      .catch((e) => toast((e as Error).message, 'error'))
+  }, [tab, toast])
+
+  useEffect(() => { loadPapers() }, [loadPapers])
+  useEffect(() => { loadQuestions() }, [loadQuestions])
+  useEffect(() => { loadBeijingPapers() }, [loadBeijingPapers])
+  useEffect(() => { loadBeijingQuestions() }, [loadBeijingQuestions])
 
   const doCheckin = async () => {
     try {
@@ -170,7 +232,9 @@ export default function Zsb() {
       setOpenPaper(r.data)
       setPaperAnswers({})
       setPaperSubmitted(false)
+      setPaperSessionId(null)
       setPaperTab('answer')
+      paperOpenedAtRef.current = Date.now()
     } catch (e) { toast((e as Error).message, 'error') }
   }
 
@@ -239,6 +303,57 @@ export default function Zsb() {
     finally { setBusy(false) }
   }
 
+  const tbFiltered = useMemo(() => {
+    const items = tbData?.items || []
+    const kw = tbKeyword.trim().toLowerCase()
+    return items.filter((item) => {
+      if (tbChapter && item.book_chapter !== tbChapter) return false
+      if (tbKind !== 'all' && item.kind !== tbKind) return false
+      if (tbStatus === 'unattempted' && item.attempt?.attempted) return false
+      if (tbStatus === 'attempted' && !item.attempt?.attempted) return false
+      if (tbStatus === 'wrong' && item.attempt?.last_is_correct !== false) return false
+      if (tbDiff && item.difficulty !== tbDiff) return false
+      if (tbType && item.question_type !== tbType) return false
+      if (kw) {
+        const hay = `${item.question_id} ${item.title} ${item.book_chapter} ${item.question_content} ${item.knowledge_point_name}`.toLowerCase()
+        if (!hay.includes(kw)) return false
+      }
+      return true
+    })
+  }, [tbData, tbChapter, tbKind, tbStatus, tbDiff, tbType, tbKeyword])
+
+  const tbTypes = useMemo(() => Array.from(new Set((tbData?.items || []).map((i) => i.question_type))), [tbData])
+  const tbPageItems = tbFiltered.slice((tbPage - 1) * 12, tbPage * 12)
+
+  const startTextbookDrill = async (mode: 'practice' | 'exam', singleIds?: string[], customTitle?: string) => {
+    const ids = singleIds?.length ? singleIds : tbFiltered.map((i) => i.id)
+    if (!ids.length) { toast('当前筛选条件下没有可刷的教材题目', 'error'); return }
+    setBusy(true)
+    try {
+      const title = customTitle || `${tbChapter || '谭浩强《C程序设计教程（第5版）》'} · 专升本教材刷题`
+      if (mode === 'exam') {
+        const r = await learningApi.startTextbookExam({
+          question_ids: ids,
+          count: singleIds?.length ? singleIds.length : (tbCount === 0 ? ids.length : Math.min(tbCount, ids.length)),
+          shuffle: !singleIds?.length,
+          time_limit_minutes: tbMinutes || 45,
+          title,
+        })
+        navigate(`/exams/session/${r.data.session_id}`)
+      } else {
+        const r = await learningApi.startTextbookPractice({
+          question_ids: ids,
+          count: singleIds?.length ? singleIds.length : (tbCount === 0 ? undefined : Math.min(tbCount, ids.length)),
+          shuffle: !singleIds?.length && tbCount > 0 && tbCount < ids.length,
+          time_limit_minutes: tbMinutes > 0 && !singleIds?.length ? tbMinutes : null,
+          title,
+        })
+        navigate(`/practice/session/${r.data.session_id}`)
+      }
+    } catch (e) { toast((e as Error).message, 'error') }
+    finally { setBusy(false) }
+  }
+
   const paperQs = openPaper?.questions || []
   const answeredCount = paperQs.filter((q) => (paperAnswers[q.id] || '').trim()).length
   const objectiveQs = paperQs.filter((q) => isAutoGradable(q.question_type))
@@ -247,12 +362,37 @@ export default function Zsb() {
     ? objectiveQs.reduce((sum, q) => sum + (isAnswerCorrect(q.question_type, paperAnswers[q.id] || '', q.correct_answer) ? (q.paper_score || 0) : 0), 0)
     : 0
 
-  const submitPaper = () => {
-    if (!answeredCount) { toast('先答几道题再交卷', 'error'); return }
-    setPaperSubmitted(true)
-    setPaperTab('key')
+  const submitPaper = async () => {
+    if (!answeredCount || !openPaper) { toast('先答几道题再交卷', 'error'); return }
+    setPaperSyncBusy(true)
+    try {
+      const durationSeconds = Math.max(1, Math.round((Date.now() - paperOpenedAtRef.current) / 1000))
+      const r = await zsbApi.submitOnlinePaper(openPaper.paper.id, {
+        answers: paperAnswers,
+        duration_seconds: durationSeconds,
+      })
+      setPaperSessionId(r.data.session_id)
+      setPaperSubmitted(true)
+      setPaperTab('key')
+      loadOverview()
+      loadPapers()
+      loadBeijingPapers()
+      loadBeijingQuestions()
+      loadQuestions()
+      toast(`已同步保存至学习档案！答对 ${r.data.correct_count}/${r.data.total_count} 题，+${r.data.exp_gained} 经验`, 'success')
+    } catch (e) {
+      toast((e as Error).message, 'error')
+    } finally {
+      setPaperSyncBusy(false)
+    }
   }
-  const resetPaper = () => { setPaperAnswers({}); setPaperSubmitted(false); setPaperTab('answer') }
+  const resetPaper = () => {
+    setPaperAnswers({})
+    setPaperSubmitted(false)
+    setPaperSessionId(null)
+    setPaperTab('answer')
+    paperOpenedAtRef.current = Date.now()
+  }
 
   const checked = overview?.checked_today || checkin?.checked_today
   const streak = overview?.streak || checkin?.streak || 0
@@ -269,10 +409,23 @@ export default function Zsb() {
             <Text type="supporting">北京考区按三校公开考纲编排，其他省份保留历年卷；题目覆盖概念、程序阅读与编程，均可直接开练。</Text>
           </div>
         </div>
-        <div className="flex gap-5">
-          <div><div className="eyebrow mb-1">基础题</div><div className="display-num text-neon">{overview?.question_count ?? '—'}</div></div>
-          <div><div className="eyebrow mb-1">真题卷</div><div className="display-num text-learn">{overview?.paper_count ?? '—'}</div></div>
+        <div className="flex flex-wrap gap-5">
+          <div>
+            <div className="eyebrow mb-1">基础题 · 已刷</div>
+            <div className="display-num text-neon">
+              {overview?.practiced_zsb_count ?? 0}<span className="ml-1 text-sm text-steel-500">/ {overview?.question_count ?? '—'}</span>
+            </div>
+          </div>
+          <div>
+            <div className="eyebrow mb-1">真题卷 · 已做</div>
+            <div className="display-num text-learn">
+              {overview?.practiced_paper_count ?? 0}<span className="ml-1 text-sm text-steel-500">/ {overview?.paper_count ?? '—'}</span>
+            </div>
+          </div>
           <div><div className="eyebrow mb-1">连续打卡</div><div className="display-num text-challenge">{streak}<span className="ml-1 text-sm">天</span></div></div>
+          <div className="flex items-end">
+            <Link to="/archive" className="theme-toggle !border-neon/40 !text-neon">查看个人档案</Link>
+          </div>
         </div>
       </section>
 
@@ -306,10 +459,172 @@ export default function Zsb() {
               }`}
               onClick={() => setTab(t.key)}>
               <Icon size={16} /> {t.label}
+              {t.key === 'textbook' && overview?.textbook_count ? (
+                <span className="font-mono text-xs opacity-80">{overview.textbook_count}</span>
+              ) : null}
             </button>
           )
         })}
       </div>
+
+      {tab === 'textbook' && (
+        <div className="space-y-5">
+          <section className="panel p-5">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="eyebrow mb-2">TEXTBOOK DRILL · 教材专项刷题专栏</div>
+                <Heading level={3}>谭浩强《C程序设计教程（第5版）》刷题专区</Heading>
+                <Text type="supporting">
+                  同步全书第 1~10 章及拓展进阶专题（全部 C11 代码经 gcc 校验），既可按章节浏览每道例题与课后作业，也能一键抽取题量发起专升本限时刷题或模拟考试。
+                </Text>
+              </div>
+              <div className="flex gap-5 text-center">
+                <div><div className="eyebrow mb-1">教材全题</div><div className="display-num text-neon">{tbData?.total ?? overview?.textbook_count ?? '—'}</div></div>
+                <div><div className="eyebrow mb-1">已刷进度</div><div className="display-num text-neon">{tbData?.total_practiced_count ?? overview?.practiced_textbook_count ?? 0}</div></div>
+                <div><div className="eyebrow mb-1">课后作业</div><div className="display-num text-learn">{tbData?.homework_count ?? '—'}</div></div>
+                <div><div className="eyebrow mb-1">关键例题</div><div className="display-num text-challenge">{tbData?.example_count ?? '—'}</div></div>
+              </div>
+            </div>
+
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <span className="text-sm text-steel-400">教材章节</span>
+              <button
+                type="button"
+                className={`theme-toggle ${!tbChapter ? '!border-neon/60 !text-neon' : ''}`}
+                onClick={() => { setTbChapter(''); setTbPage(1) }}
+              >
+                全部章节 ({tbData?.total_practiced_count ?? 0}/{tbData?.total ?? 0})
+              </button>
+              {(tbData?.book_chapters || []).map((c) => (
+                <button
+                  key={c.name}
+                  type="button"
+                  className={`theme-toggle ${tbChapter === c.name ? '!border-neon/60 !text-neon' : ''}`}
+                  onClick={() => { setTbChapter(tbChapter === c.name ? '' : c.name); setTbPage(1) }}
+                >
+                  {c.name} ({c.attempted_count ?? 0}/{c.total})
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5" style={{ borderColor: 'var(--panel-line)', background: 'rgb(var(--c-ink-800) / 0.25)' }}>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2 text-xs text-steel-400">
+                  每次刷题量
+                  <select value={tbCount} onChange={(e) => setTbCount(Number(e.target.value))} className="field w-auto py-1 text-xs">
+                    <option value={10}>随机 10 题</option>
+                    <option value={20}>随机 20 题</option>
+                    <option value={30}>随机 30 题</option>
+                    <option value={0}>全部匹配题 ({tbFiltered.length})</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 text-xs text-steel-400">
+                  限时
+                  <select value={tbMinutes} onChange={(e) => setTbMinutes(Number(e.target.value))} className="field w-auto py-1 text-xs">
+                    <option value={0}>不限时</option>
+                    <option value={15}>15 分钟</option>
+                    <option value={30}>30 分钟</option>
+                    <option value={45}>45 分钟</option>
+                    <option value={60}>60 分钟</option>
+                  </select>
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  label={busy ? '组卷中…' : `开始教材刷题 (${tbCount === 0 ? tbFiltered.length : Math.min(tbCount, tbFiltered.length)} 题)`}
+                  variant="primary"
+                  size="sm"
+                  isDisabled={!tbFiltered.length}
+                  isLoading={busy}
+                  onClick={() => startTextbookDrill('practice')}
+                />
+                <Button
+                  label={busy ? '组卷中…' : '教材限时模拟考'}
+                  variant="ghost"
+                  size="sm"
+                  isDisabled={!tbFiltered.length}
+                  isLoading={busy}
+                  onClick={() => startTextbookDrill('exam')}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="panel p-5">
+            <div className="mb-4 flex flex-wrap items-center gap-2.5">
+              <Heading level={3}>教材习题库（当前匹配 {tbFiltered.length} 道）</Heading>
+              <div className="flex flex-wrap gap-1.5">
+                {([
+                  ['all', '全部'],
+                  ['homework', '课后作业'],
+                  ['example', '关键例题'],
+                ] as const).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => { setTbKind(k); setTbPage(1) }}
+                    className={`theme-toggle ${tbKind === k ? '!border-neon/60 !text-neon' : ''}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <input
+                value={tbKeyword}
+                onChange={(e) => { setTbKeyword(e.target.value); setTbPage(1) }}
+                placeholder="搜索题干、题号或知识点"
+                className="field ml-auto w-auto py-1.5 text-sm"
+              />
+              <select value={tbStatus} onChange={(e) => { setTbStatus(e.target.value); setTbPage(1) }} className="field w-auto py-1.5 text-sm">
+                <option value="">全部作答状态</option>
+                <option value="unattempted">未作答</option>
+                <option value="attempted">已作答</option>
+                <option value="wrong">曾答错</option>
+              </select>
+              <select value={tbType} onChange={(e) => { setTbType(e.target.value); setTbPage(1) }} className="field w-auto py-1.5 text-sm">
+                <option value="">全部题型</option>
+                {tbTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+              <select value={tbDiff} onChange={(e) => { setTbDiff(e.target.value); setTbPage(1) }} className="field w-auto py-1.5 text-sm">
+                <option value="">全部难度</option>
+                <option value="入门">入门</option>
+                <option value="简单">简单</option>
+                <option value="中等">中等</option>
+                <option value="困难">困难</option>
+              </select>
+            </div>
+
+            {!tbData ? (
+              <div className="py-10 text-center text-sm text-steel-400">正在加载《C程序设计教程（第5版）》教材题库...</div>
+            ) : tbPageItems.length ? (
+              <div className="space-y-3">
+                {tbPageItems.map((item: TextbookItem) => (
+                  <TextbookItemCard
+                    key={item.id}
+                    item={item}
+                    busy={busy}
+                    onPractice={(it) => startTextbookDrill('practice', [it.id], `${it.book_chapter} · ${it.title}`)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="py-10 text-center text-sm text-steel-500">当前筛选条件下没有匹配的教材习题，换个条件试试。</div>
+            )}
+
+            <div className="mt-4 flex items-center justify-center gap-3">
+              <button className="theme-toggle" disabled={tbPage <= 1} onClick={() => setTbPage((p) => p - 1)}>
+                <ChevronLeft size={14} /> 上一页
+              </button>
+              <span className="text-xs text-steel-500">
+                第 {tbPage} / {Math.max(1, Math.ceil(tbFiltered.length / 12))} 页
+              </span>
+              <button className="theme-toggle" disabled={tbPage * 12 >= tbFiltered.length} onClick={() => setTbPage((p) => p + 1)}>
+                下一页 <ChevronRight size={14} />
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {tab === 'beijing' && (
         <div className="space-y-5">
@@ -322,6 +637,7 @@ export default function Zsb() {
               </div>
               <div className="flex gap-5 text-center">
                 <div><div className="eyebrow mb-1">北京题</div><div className="display-num text-neon">{overview?.bj_question_count ?? bjTotal}</div></div>
+                <div><div className="eyebrow mb-1">北京已刷</div><div className="display-num text-neon">{overview?.practiced_bj_count ?? bjAttempted}</div></div>
                 <div><div className="eyebrow mb-1">北京卷</div><div className="display-num text-learn">{overview?.bj_paper_count ?? bjPapers.length}</div></div>
               </div>
             </div>
@@ -370,6 +686,13 @@ export default function Zsb() {
                   <div className="mb-2 flex flex-wrap items-center gap-2">
                     <span className="tag-challenge">{p.year} · 北京</span>
                     <span className="tag-muted">{p.kind || '考纲模拟卷'}</span>
+                    {p.attempts > 0 ? (
+                      <span className="tag-neon">
+                        已做 {p.attempts} 次{typeof p.last_accuracy === 'number' ? ` · ${Math.round(p.last_accuracy * 100)}%` : ''}
+                      </span>
+                    ) : (
+                      <span className="tag-muted">未作答</span>
+                    )}
                   </div>
                   <div className="mb-2 text-sm font-semibold text-text-primary">{p.name}</div>
                   {p.note && <div className="mb-2 text-xs text-steel-400">{p.note}</div>}
@@ -386,9 +709,16 @@ export default function Zsb() {
 
           <section className="panel p-5">
             <div className="mb-4 flex flex-wrap items-center gap-3">
-              <Heading level={3}>北京专升本题库（{bjTotal} 道）</Heading>
+              <Heading level={3}>北京专升本题库（共 {bjTotal} 道 · 已刷 {bjAttempted} 道）</Heading>
               <input value={qKeyword} onChange={(e) => { setQKeyword(e.target.value); setBjPage(1) }}
                 placeholder="搜索题干" className="field ml-auto w-auto py-1.5" />
+              <select value={qStatus} onChange={(e) => { setQStatus(e.target.value); setBjPage(1) }}
+                className="field w-auto py-1.5">
+                <option value="">全部状态</option>
+                <option value="unattempted">未作答</option>
+                <option value="attempted">已作答</option>
+                <option value="wrong">曾答错</option>
+              </select>
               <select value={qDifficulty} onChange={(e) => { setQDifficulty(e.target.value); setBjPage(1) }}
                 className="field w-auto py-1.5">
                 <option value="">全部难度</option><option value="入门">入门</option><option value="简单">简单</option>
@@ -397,10 +727,11 @@ export default function Zsb() {
             <div className="space-y-2">
               {bjQs.map((q, i) => (
                 <details key={q.id} className="rounded-xl border p-4" style={{ borderColor: 'var(--panel-line)', background: 'rgb(var(--c-ink-800) / 0.24)' }}>
-                  <summary className="cursor-pointer list-none text-sm text-text-primary">
-                    <span className="mr-2 font-mono text-xs text-neon">{String((bjPage - 1) * 12 + i + 1).padStart(2, '0')}</span>
-                    <span className="tag-muted mr-2">{q.question_type}</span>
-                    {q.question_content.slice(0, 90)}{q.question_content.length > 90 ? '…' : ''}
+                  <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 text-sm text-text-primary">
+                    <span className="font-mono text-xs text-neon">{String((bjPage - 1) * 12 + i + 1).padStart(2, '0')}</span>
+                    <span className="tag-muted">{q.question_type}</span>
+                    <AttemptBadge attempt={q.attempt} />
+                    <span className="min-w-0 flex-1">{q.question_content.slice(0, 90)}{q.question_content.length > 90 ? '…' : ''}</span>
                   </summary>
                   <div className="mt-3 space-y-2 border-t pt-3" style={{ borderColor: 'var(--panel-line)' }}>
                     <div className="whitespace-pre-wrap text-sm text-text-primary">{q.question_content}</div>
@@ -448,9 +779,15 @@ export default function Zsb() {
               <div key={p.id} className="rounded-xl border p-4" style={{
                 borderColor: 'var(--panel-line)', background: 'rgb(var(--c-ink-800) / 0.28)',
               }}>
-                <div className="mb-2 flex items-center gap-2">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
                   <span className="tag-challenge">{p.year} · {p.region}</span>
-                  {p.attempts > 0 && <span className="tag-muted">已做 {p.attempts} 次</span>}
+                  {p.attempts > 0 ? (
+                    <span className="tag-neon">
+                      已做 {p.attempts} 次{typeof p.last_accuracy === 'number' ? ` · ${Math.round(p.last_accuracy * 100)}%` : ''}
+                    </span>
+                  ) : (
+                    <span className="tag-muted">未作答</span>
+                  )}
                 </div>
                 <div className="mb-2 text-sm font-semibold text-text-primary">{p.name}</div>
                 <Text type="supporting">{p.question_count} 题 · {p.total_score} 分 · {p.duration_minutes} 分钟 · 基础难度</Text>
@@ -469,9 +806,16 @@ export default function Zsb() {
       {tab === 'questions' && (
         <section className="panel p-5">
           <div className="mb-4 flex flex-wrap items-center gap-3">
-            <Heading level={3}>专升本基础题库（共 {qTotal} 道）</Heading>
+            <Heading level={3}>专升本基础题库（共 {qTotal} 道 · 已刷 {qAttempted} 道）</Heading>
             <input value={qKeyword} onChange={(e) => { setQKeyword(e.target.value); setQPage(1) }}
               placeholder="搜索题干或题号" className="field ml-auto w-auto py-1.5 text-sm" />
+            <select value={qStatus} onChange={(e) => { setQStatus(e.target.value); setQPage(1) }}
+              className="field w-auto py-1.5 text-sm">
+              <option value="">全部状态</option>
+              <option value="unattempted">未作答</option>
+              <option value="attempted">已作答</option>
+              <option value="wrong">曾答错</option>
+            </select>
             <select value={qDifficulty} onChange={(e) => { setQDifficulty(e.target.value); setQPage(1) }}
               className="field w-auto py-1.5 text-sm">
               <option value="">全部难度</option><option value="入门">入门</option><option value="简单">简单</option>
@@ -482,10 +826,11 @@ export default function Zsb() {
               <details key={q.id} className="rounded-xl border p-4" style={{
                 borderColor: 'var(--panel-line)', background: 'rgb(var(--c-ink-800) / 0.24)',
               }}>
-                <summary className="cursor-pointer list-none text-sm text-text-primary">
-                  <span className="mr-2 font-mono text-xs text-neon">{String((qPage - 1) * 12 + i + 1).padStart(2, '0')}</span>
-                  <span className="tag-muted mr-2">{q.question_type}</span>
-                  {q.question_content.slice(0, 90)}{q.question_content.length > 90 ? '…' : ''}
+                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 text-sm text-text-primary">
+                  <span className="font-mono text-xs text-neon">{String((qPage - 1) * 12 + i + 1).padStart(2, '0')}</span>
+                  <span className="tag-muted">{q.question_type}</span>
+                  <AttemptBadge attempt={q.attempt} />
+                  <span className="min-w-0 flex-1">{q.question_content.slice(0, 90)}{q.question_content.length > 90 ? '…' : ''}</span>
                 </summary>
                 <div className="mt-3 space-y-2 border-t pt-3" style={{ borderColor: 'var(--panel-line)' }}>
                   <div className="whitespace-pre-wrap text-sm text-text-primary">{q.question_content}</div>
@@ -711,11 +1056,24 @@ export default function Zsb() {
             <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4" style={{ borderColor: 'var(--panel-line)' }}>
               <span className="text-xs text-steel-500">
                 已答 {answeredCount} / {paperQs.length} 题
-                {paperSubmitted ? ` · 客观题 ${paperEarned}/${paperPossible} 分` : ''}
+                {paperSubmitted ? ` · 客观题 ${paperEarned}/${paperPossible} 分 · 已同步至档案` : ''}
               </span>
               <div className="flex flex-wrap gap-2">
+                {paperSubmitted && paperSessionId && (
+                  <Link to={`/practice/result/${paperSessionId}`} className="theme-toggle !border-neon/50 !text-neon">
+                    查看档案报告
+                  </Link>
+                )}
                 {paperSubmitted && <Button label="重做这套卷" variant="ghost" size="sm" onClick={resetPaper} />}
-                {!paperSubmitted && <Button label="交卷批改" variant="primary" size="sm" onClick={submitPaper} />}
+                {!paperSubmitted && (
+                  <Button
+                    label={paperSyncBusy ? '提交同步中…' : '交卷批改并同步'}
+                    variant="primary"
+                    size="sm"
+                    isLoading={paperSyncBusy}
+                    onClick={submitPaper}
+                  />
+                )}
                 <Button label="用这套卷正式练习" variant="ghost" size="sm"
                   onClick={() => { const id = openPaper.paper.id; setOpenPaper(null); practicePaper({ id } as Paper) }} />
               </div>

@@ -4,7 +4,20 @@ import { Highlight, themes } from 'prism-react-renderer'
 import { BookOpen, ChevronDown, ChevronUp, Code2, Dumbbell, Eye } from 'lucide-react'
 import { AnswerText } from './AnswerText'
 import { useAppTheme } from '../theme'
-import type { TextbookItem } from '../types'
+import type { AttemptStatus, TextbookItem } from '../types'
+
+function TextbookAttemptTag({ attempt }: { attempt?: AttemptStatus }) {
+  if (!attempt?.attempted) {
+    return <span className="tag-muted">未作答</span>
+  }
+  if (attempt.last_is_correct === true) {
+    return <span className="tag-neon">已答对 · {attempt.attempt_count}次</span>
+  }
+  if (attempt.last_is_correct === false) {
+    return <span className="tag-danger">曾答错 · {attempt.attempt_count}次</span>
+  }
+  return <span className="tag-learn">已作答 · {attempt.attempt_count}次</span>
+}
 
 /** 教材同步例题与课后作业卡片：支持题干展示、选项预览、参考解答展开及跳转实战练习。 */
 export function TextbookItemCard({
@@ -44,6 +57,7 @@ export function TextbookItemCard({
             <span className="tag">{item.book_chapter}</span>
             <span className="tag">{item.question_type}</span>
             <span className="tag">{item.difficulty}</span>
+            <TextbookAttemptTag attempt={item.attempt} />
             <span className="font-mono text-[11px] text-steel-500">{item.question_id}</span>
           </div>
           <h3 className="text-sm font-medium text-text-primary">{item.title}</h3>

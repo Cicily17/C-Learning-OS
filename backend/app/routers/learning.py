@@ -1,12 +1,13 @@
 import json
-from datetime import datetime, timezone
+import random
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from .. import models, schemas
+from .. import attempt_service, models, schemas
 from ..auth import get_current_user
 from ..database import get_db
 from ..question_view import safe_code_content
@@ -269,8 +270,12 @@ def dashboard(db: Session = Depends(get_db), user: models.User = Depends(get_cur
         .all()
     )
     recent = [{
-        "id": r.id, "type": r.record_type, "ref_id": r.ref_id,
-        "detail": r.detail_json, "created_at": r.created_at.isoformat(),
+        "id": r.id,
+        "type": r.record_type,
+        "ref_id": r.ref_id,
+        "duration_seconds": r.duration_seconds or 0,
+        "detail": r.detail_json,
+        "created_at": r.created_at.isoformat(),
     } for r in records]
 
     trend = []
@@ -302,6 +307,12 @@ class TextbookPracticeIn(BaseModel):
     kp_id: Optional[str] = None
     kind: Optional[str] = None
     book_chapter: Optional[str] = None
+    difficulty: Optional[str] = None
+    question_type: Optional[str] = None
+    keyword: Optional[str] = None
+    count: Optional[int] = Field(default=None, ge=1, le=200)
+    shuffle: bool = False
+    time_limit_minutes: Optional[int] = Field(default=None, ge=1, le=180)
     title: Optional[str] = None
 
 
@@ -341,25 +352,33 @@ def list_textbook_items(
     kind: Optional[str] = None,
     book_chapter: Optional[str] = None,
     keyword: Optional[str] = None,
+    status: Optional[str] = None,
     db: Session = Depends(get_db),
     user: models.User = Depends(get_current_user),
 ):
     all_rows = _textbook_rows(db)
     ch_map = {c.id: c for c in db.query(models.Chapter).all()}
     kp_map = {k.id: k for k in db.query(models.KnowledgePoint).all()}
+    attempts_map = attempt_service.user_question_attempts(db, user.id, [q.id for q, *_ in all_rows])
 
-    # 教材章节目录计数始终基于全量教材同步题，便于侧栏展示各章数量
+    # 教材章节目录计数始终基于全量教材同步题，便于侧栏展示各章数量与已刷进度
     chap_stats: dict[str, dict] = {
-        name: {"name": name, "total": 0, "example_count": 0, "homework_count": 0}
+        name: {"name": name, "total": 0, "example_count": 0, "homework_count": 0, "attempted_count": 0}
         for name in BOOK_CHAPTERS
     }
-    for _q, _tags, item_kind, bchap, _title in all_rows:
-        bucket = chap_stats.setdefault(bchap, {"name": bchap, "total": 0, "example_count": 0, "homework_count": 0})
+    total_practiced_count = 0
+    for q, _tags, item_kind, bchap, _title in all_rows:
+        bucket = chap_stats.setdefault(
+            bchap, {"name": bchap, "total": 0, "example_count": 0, "homework_count": 0, "attempted_count": 0}
+        )
         bucket["total"] += 1
         if item_kind == "example":
             bucket["example_count"] += 1
         else:
             bucket["homework_count"] += 1
+        if attempts_map.get(q.id, {}).get("attempted"):
+            bucket["attempted_count"] += 1
+            total_practiced_count += 1
 
     filtered = []
     kw = (keyword or "").strip().lower()
@@ -371,6 +390,13 @@ def list_textbook_items(
         if kind in ("example", "homework") and item_kind != kind:
             continue
         if book_chapter and bchap != book_chapter:
+            continue
+        att = attempt_service.format_attempt(attempts_map, q.id)
+        if status == "unattempted" and att["attempted"]:
+            continue
+        if status == "attempted" and not att["attempted"]:
+            continue
+        if status == "wrong" and att["last_is_correct"] is not False:
             continue
         if kw:
             ch = ch_map.get(q.chapter_id)
@@ -409,18 +435,82 @@ def list_textbook_items(
             "options_json": q.options_json or "[]",
             "tags": tags,
             "score": q.score,
+            "attempt": att,
         })
 
     ex_count = sum(1 for item in filtered if item["kind"] == "example")
     hw_count = len(filtered) - ex_count
+    practiced_count = sum(1 for item in filtered if item["attempt"]["attempted"])
     return {
         "book": BOOK_TITLE,
         "total": len(filtered),
         "example_count": ex_count,
         "homework_count": hw_count,
+        "practiced_count": practiced_count,
+        "total_practiced_count": total_practiced_count,
+        "total_all_count": len(all_rows),
         "book_chapters": [s for s in chap_stats.values() if s["total"] > 0],
         "items": filtered,
     }
+
+
+def _filter_textbook_questions(db: Session, payload: TextbookPracticeIn) -> list[models.Question]:
+    """根据指定 ID 或筛选条件解析教材同步题目列表。"""
+    all_rows = _textbook_rows(db)
+    if payload.question_ids:
+        wanted = set(payload.question_ids)
+        by_id = {q.id: q for q, *_ in all_rows}
+        by_qid = {q.question_id: q for q, *_ in all_rows}
+        picked: list[models.Question] = []
+        seen: set[str] = set()
+        for key in payload.question_ids:
+            q = by_id.get(key) or by_qid.get(key)
+            if q and q.id not in seen:
+                picked.append(q)
+                seen.add(q.id)
+        if not picked:
+            picked = [q for q, *_ in all_rows if q.id in wanted or q.question_id in wanted]
+    else:
+        ch_map = {c.id: c for c in db.query(models.Chapter).all()}
+        kp_map = {k.id: k for k in db.query(models.KnowledgePoint).all()}
+        kw = (payload.keyword or "").strip().lower()
+        picked = []
+        for q, _tags, item_kind, bchap, title in all_rows:
+            if payload.chapter_id and q.chapter_id != payload.chapter_id:
+                continue
+            if payload.kp_id and q.knowledge_point_id != payload.kp_id:
+                continue
+            if payload.kind in ("example", "homework") and item_kind != payload.kind:
+                continue
+            if payload.book_chapter and bchap != payload.book_chapter:
+                continue
+            if payload.difficulty and q.difficulty != payload.difficulty:
+                continue
+            if payload.question_type and q.question_type != payload.question_type:
+                continue
+            if kw:
+                ch = ch_map.get(q.chapter_id)
+                kp = kp_map.get(q.knowledge_point_id)
+                haystack = " ".join([
+                    q.question_id or "",
+                    title,
+                    bchap,
+                    q.question_content or "",
+                    ch.name if ch else "",
+                    kp.name if kp else "",
+                ]).lower()
+                if kw not in haystack:
+                    continue
+            picked.append(q)
+
+    if not picked:
+        raise HTTPException(status_code=409, detail="当前筛选条件下暂无教材题目")
+
+    if payload.shuffle:
+        random.shuffle(picked)
+    if payload.count and payload.count < len(picked):
+        picked = picked[:payload.count]
+    return picked
 
 
 @router.post("/textbook/practice", response_model=dict)
@@ -430,37 +520,9 @@ def start_textbook_practice(
     user: models.User = Depends(get_current_user),
 ):
     """将筛选后的教材例题/作业直接转为一次真实练习会话。"""
-    all_rows = _textbook_rows(db)
-    if payload.question_ids:
-        wanted = set(payload.question_ids)
-        by_id = {q.id: q for q, *_ in all_rows}
-        by_qid = {q.question_id: q for q, *_ in all_rows}
-        picked = []
-        seen = set()
-        for key in payload.question_ids:
-            q = by_id.get(key) or by_qid.get(key)
-            if q and q.id not in seen:
-                picked.append(q)
-                seen.add(q.id)
-        if not picked:
-            picked = [q for q, *_ in all_rows if q.id in wanted or q.question_id in wanted]
-    else:
-        picked = []
-        for q, _tags, item_kind, bchap, _title in all_rows:
-            if payload.chapter_id and q.chapter_id != payload.chapter_id:
-                continue
-            if payload.kp_id and q.knowledge_point_id != payload.kp_id:
-                continue
-            if payload.kind in ("example", "homework") and item_kind != payload.kind:
-                continue
-            if payload.book_chapter and bchap != payload.book_chapter:
-                continue
-            picked.append(q)
-
-    if not picked:
-        raise HTTPException(status_code=409, detail="当前筛选条件下暂无教材题目")
-
+    picked = _filter_textbook_questions(db, payload)
     session_title = payload.title or f"{BOOK_TITLE} · 同步练习"
+    time_limit = payload.time_limit_minutes * 60 if payload.time_limit_minutes else None
     config = {
         "source": "textbook_tan5",
         "book": BOOK_TITLE,
@@ -469,19 +531,88 @@ def start_textbook_practice(
         "kind": payload.kind or "",
         "chapter_ids": [payload.chapter_id] if payload.chapter_id else [],
         "knowledge_point_ids": [payload.kp_id] if payload.kp_id else [],
-        "difficulties": [],
-        "question_types": [],
+        "difficulties": [payload.difficulty] if payload.difficulty else [],
+        "question_types": [payload.question_type] if payload.question_type else [],
         "count": len(picked),
     }
     session = models.PracticeSession(
         user_id=user.id,
         config_json=json.dumps(config, ensure_ascii=False),
         total_count=len(picked),
-        time_limit_seconds=None,
+        time_limit_seconds=time_limit,
     )
     db.add(session)
     db.flush()
     for q in picked:
         db.add(models.PracticeAnswer(session_id=session.id, question_id=q.id))
     db.commit()
-    return {"session_id": session.id, "question_count": len(picked), "title": session_title}
+    return {
+        "session_id": session.id,
+        "question_count": len(picked),
+        "time_limit_seconds": time_limit,
+        "title": session_title,
+    }
+
+
+@router.post("/textbook/exam", response_model=dict)
+def start_textbook_exam(
+    payload: TextbookPracticeIn,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+):
+    """按筛选条件从教材例题/作业中组卷并开启一次服务端保密模拟考试。"""
+    picked = _filter_textbook_questions(db, payload)
+    duration = payload.time_limit_minutes or 45
+    paper_name = payload.title or f"{BOOK_TITLE} · 专项模拟测验"
+    scores = [q.score or 2 for q in picked]
+    total_score = sum(scores)
+    config = {
+        "source": "textbook_tan5",
+        "book": BOOK_TITLE,
+        "book_chapter": payload.book_chapter or "",
+        "kind": payload.kind or "",
+        "duration_minutes": duration,
+        "chapter_ids": [payload.chapter_id] if payload.chapter_id else [],
+        "knowledge_point_ids": [payload.kp_id] if payload.kp_id else [],
+        "difficulties": [payload.difficulty] if payload.difficulty else [],
+        "question_types": [payload.question_type] if payload.question_type else [],
+        "count": len(picked),
+    }
+    paper = models.ExamPaper(
+        name=paper_name,
+        config_json=json.dumps(config, ensure_ascii=False),
+        type_score_json=json.dumps({}, ensure_ascii=False),
+        total_score=total_score,
+        question_count=len(picked),
+        created_by=user.id,
+    )
+    db.add(paper)
+    db.flush()
+    for order, (q, sc) in enumerate(zip(picked, scores)):
+        db.add(models.ExamQuestion(paper_id=paper.id, question_id=q.id, score=sc, sort_order=order))
+        db.add(models.ExamAnswerKey(
+            paper_id=paper.id,
+            question_id=q.id,
+            correct_answer=q.correct_answer,
+            explanation=q.explanation or "",
+        ))
+    now = datetime.now(timezone.utc)
+    session = models.ExamSession(
+        user_id=user.id,
+        paper_id=paper.id,
+        deadline_at=now + timedelta(minutes=duration),
+        total_score=total_score,
+    )
+    db.add(session)
+    db.flush()
+    for q in picked:
+        db.add(models.ExamAnswer(session_id=session.id, question_id=q.id))
+    db.commit()
+    return {
+        "session_id": session.id,
+        "paper_id": paper.id,
+        "paper_name": paper.name,
+        "question_count": len(picked),
+        "total_score": total_score,
+        "duration_seconds": duration * 60,
+    }

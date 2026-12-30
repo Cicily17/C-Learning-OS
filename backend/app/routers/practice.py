@@ -397,17 +397,22 @@ def submit_session(
     total = session.total_count or len(answers)
     accuracy = correct_count / total if total else 0.0
     exp_gained = correct_count * 5
+    study_seconds = sum(max(0, int(a.time_spent_seconds or 0)) for a in answers)
     session.correct_count = correct_count
     session.accuracy = accuracy
     session.status = "submitted"
     session.submitted_at = datetime.now(timezone.utc)
     user.exp += exp_gained
+    user.total_study_seconds = (user.total_study_seconds or 0) + study_seconds
 
     db.add(models.LearningRecord(
         user_id=user.id, record_type="practice", ref_id=session.id,
-        duration_seconds=0,
+        duration_seconds=study_seconds,
         detail_json=json.dumps({
-            "total": total, "correct": correct_count, "accuracy": round(accuracy, 4)
+            "total": total,
+            "correct": correct_count,
+            "accuracy": round(accuracy, 4),
+            "duration_seconds": study_seconds,
         }, ensure_ascii=False),
     ))
     unlocked = game_service.sync_after_practice(db, user, session)

@@ -8,6 +8,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { Button } from '@astryxdesign/core/Button'
 import { aiApi } from '../api/client'
 import { Panel, useToast } from './Layout'
+import { PracticeAiPanel } from './PracticeAiPanel'
 import { applyCompletion, getCompletions, type Completion } from '../lib/cCompletion'
 import { caretCoordinates, type CaretMetrics } from '../lib/caret'
 
@@ -230,8 +231,12 @@ export default function CodeAnswerWorkspace({
         </div>
       </div>
 
-      {/* 左右排列：题目 / 代码 */}
-      <div className="grid gap-4 xl:grid-cols-[minmax(320px,0.9fr)_minmax(420px,1.1fr)]">
+      {/* 左右排列：练习模式三栏（题目 / 代码 / AI 助手），考试模式仅两栏（不含 AI 助手） */}
+      <div className={
+        mode === 'practice'
+          ? 'grid gap-4 xl:grid-cols-[minmax(270px,0.85fr)_minmax(380px,1.15fr)_340px]'
+          : 'grid gap-4 xl:grid-cols-[minmax(320px,0.9fr)_minmax(420px,1.1fr)]'
+      }>
         <div className="space-y-4">
           <Panel title="题目详情">
             <table className="mb-4 w-full border-collapse text-xs">
@@ -425,6 +430,19 @@ export default function CodeAnswerWorkspace({
 
           {actions && <div className="panel flex flex-wrap items-center justify-between gap-2 px-4 py-3">{actions}</div>}
         </div>
+
+        {/* 练习模式右侧 AI 助手栏；考试模式严格不渲染 */}
+        {mode === 'practice' && (
+          <div className="space-y-4">
+            <PracticeAiPanel
+              questionCode={question.question_id}
+              questionText={question.question_content}
+              code={code}
+              error={out && !out.ok ? (out.message || '') : ''}
+              topic={question.knowledge_point_name || tags[0] || question.question_type}
+            />
+          </div>
+        )}
       </div>
     </div>
   )

@@ -33,19 +33,28 @@ export default function AiAssistant() {
   const [stdin, setStdin] = useState('')
   const [runResult, setRunResult] = useState<any>(null)
   const [running, setRunning] = useState(false)
+  const [attachLabCode, setAttachLabCode] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => { aiApi.config().then((r) => setStatus(r.data)).catch(() => {}) }, [])
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
 
-  const send = async (text?: string) => {
+  const send = async (text?: string, forceAttachCode?: boolean) => {
     const content = (text ?? input).trim()
     if (!content) return
     if (mode === 'exam') { toast('考试模式下 AI 助手已被禁用', 'error'); return }
     setMessages((p) => [...p, { role: 'user', text: content }])
     setInput(''); setChatting(true)
+    const shouldAttachCode = forceAttachCode ?? (
+      attachLabCode || /这段|代码|报错|编译|运行|bug|debug|错误|为什么/i.test(content)
+    )
     try {
-      const r = await aiApi.chat({ mode, question: content })
+      const r = await aiApi.chat({
+        mode,
+        question: content,
+        code: shouldAttachCode && code.trim() ? code : undefined,
+        error: shouldAttachCode && runResult && !runResult.ok ? (runResult.message || undefined) : undefined,
+      })
       setMessages((p) => [...p, { role: 'ai', text: r.data.answer, source: r.data.source }])
     } catch (e) {
       setMessages((p) => [...p, { role: 'ai', text: (e as Error).message, source: 'error' }])
@@ -132,10 +141,17 @@ export default function AiAssistant() {
           </div>
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-[10px] text-steel-500">试着这样问</span>
-            {['解释指针与数组的区别', '这段代码有什么问题？', 'sizeof 和 strlen 的区别'].map((q) => (
-              <button key={q} disabled={mode === 'exam'} onClick={() => send(q)}
-                className="rounded border border-ink-700/60 px-2 py-1 text-xs text-steel-400 transition hover:border-neon/40 hover:text-neon disabled:opacity-40">{q}</button>
-            ))}
+            <button disabled={mode === 'exam'} onClick={() => send('解释指针与数组的区别', false)}
+              className="rounded border border-ink-700/60 px-2 py-1 text-xs text-steel-400 transition hover:border-neon/40 hover:text-neon disabled:opacity-40">解释指针与数组的区别</button>
+            <button disabled={mode === 'exam'} onClick={() => send('这段代码有什么问题？', true)}
+              className="rounded border border-ink-700/60 px-2 py-1 text-xs text-steel-400 transition hover:border-neon/40 hover:text-neon disabled:opacity-40">这段代码有什么问题？</button>
+            <button disabled={mode === 'exam'} onClick={() => send('sizeof 和 strlen 的区别', false)}
+              className="rounded border border-ink-700/60 px-2 py-1 text-xs text-steel-400 transition hover:border-neon/40 hover:text-neon disabled:opacity-40">sizeof 和 strlen 的区别</button>
+            <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-steel-400">
+              <input type="checkbox" checked={attachLabCode} onChange={(e) => setAttachLabCode(e.target.checked)}
+                style={{ accentColor: 'rgb(var(--c-neon))' }} />
+              附带右侧代码
+            </label>
           </div>
           <div className="flex gap-2">
             <input className="field" placeholder={mode === 'exam' ? '考试模式下不可输入' : '问问编译猫：这段指针为什么输出 9？'}
