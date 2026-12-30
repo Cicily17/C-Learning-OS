@@ -219,18 +219,16 @@ def persist_questions(db, questions: list[dict], user_id: str, source_type: str)
     for q in questions:
         max_no += 1
         qid = f"{prefix}{max_no:04d}"
-        banks = question_banks.classify_banks(
-            q["question_type"], q["difficulty"], q.get("tags_json", "[]")
-        )
-        # 调用方若指定了额外题库归属，合并进去（例如自动补题要求归入当前题库）
-        extra = q.get("banks_json")
-        if extra:
-            try:
-                for b in json.loads(extra):
-                    if b not in banks:
-                        banks.append(b)
-            except (ValueError, TypeError):
-                pass
+        # 调用方显式指定题库（自动补题 / AI 出题 / 自编题）时严格单库归属，
+        # 不再叠加 classify_banks 的其他题库标签，避免题库串库。
+        explicit = [b for b in question_banks.parse_bank_list(q.get("banks_json"))
+                    if b in question_banks.BANK_KEYS]
+        if explicit:
+            banks = [explicit[0]]
+        else:
+            banks = question_banks.classify_banks(
+                q["question_type"], q["difficulty"], q.get("tags_json", "[]")
+            )
         question = models.Question(
             question_id=qid, chapter_id=q["chapter_id"], knowledge_point_id=q["knowledge_point_id"],
             question_type=q["question_type"], difficulty=q["difficulty"],

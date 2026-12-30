@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""题库分类：LeetCode / 专升本 / 本科 / 考研。
+"""题库分类：LeetCode / 专升本 / 本科 / 考研（互斥单库归属）。
 
-一道题可同时属于多个题库（多标签），保证每个题库都有充足题量，
-组卷时按 bank 参数筛选 banks_json 包含该题库的题目。
+每道题只归属一个题库，保证「选哪个题库就只出哪个题库的题」。
+组卷题量不足时自动补题、AI 出题、自编题若显式指定题库，
+则强制只归入该题库，不再叠加其他题库标签。
 """
 import json
 
@@ -17,39 +18,48 @@ BANK_KEYS = [b["key"] for b in BANKS]
 
 CODE_TYPES = {"编程题", "找错题", "代码补全题", "程序结果分析题", "程序阅读题"}
 
+# 来源标签 → 题库（按优先级匹配，先命中先归属，保证互斥）
+_SOURCE_RULES = [
+    ("考研", {"考研", "考研考试"}),
+    ("专升本", {
+        "专升本", "专升本考试", "北京", "依据考纲编制", "往年真题整理",
+        "全国通用", "全国", "概念识别",
+        "北方工业大学", "北京联合大学", "北京石油化工学院",
+    }),
+    ("leetcode", {"LeetCode", "官方真题"}),
+]
+
+
+def parse_bank_list(value) -> list[str]:
+    """把 JSON 字符串或列表统一解析为字符串列表。"""
+    if isinstance(value, list):
+        return [str(x) for x in value]
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value or "[]")
+            return [str(x) for x in parsed] if isinstance(parsed, list) else []
+        except (ValueError, TypeError):
+            return []
+    return []
+
+
+def assign_single_bank(question_type: str, difficulty: str, tags, banks=None) -> str:
+    """按题目真实来源标签与难度归入唯一题库；忽略旧多标签 banks 以避免串库。"""
+    tagset = set(parse_bank_list(tags))
+    for key, keywords in _SOURCE_RULES:
+        if tagset & keywords:
+            return key
+    if tagset & {"谭浩强第5版", "教材同步", "教材例题", "教材作业", "本科考试"}:
+        return "本科"
+    if difficulty == "困难":
+        return "考研"
+    return "本科"
+
 
 def classify_banks(question_type: str, difficulty: str, tags) -> list[str]:
-    """按题型、难度与标签给题目打题库标签。"""
-    if isinstance(tags, str):
-        try:
-            tags = json.loads(tags or "[]")
-        except (ValueError, TypeError):
-            tags = []
-    tags = tags or []
-    tags_l = [str(t).lower() for t in tags]
-    is_code = question_type in CODE_TYPES or any("leetcode" in t for t in tags_l)
-
-    banks: set[str] = set()
-    # 编程/算法风格 → LeetCode
-    if is_code:
-        banks.add("leetcode")
-    # 基础概念（入门/简单）→ 专升本
-    if difficulty in ("入门", "简单") and not is_code:
-        banks.add("专升本")
-    # 本科课程范围：入门到中等
-    if difficulty in ("入门", "简单", "中等"):
-        banks.add("本科")
-    # 考研：中等与困难
-    if difficulty in ("中等", "困难"):
-        banks.add("考研")
-    # 保底：任何题至少属于一个题库
-    if not banks:
-        banks.add("本科")
-    return [k for k in BANK_KEYS if k in banks]
+    """返回单元素列表（互斥单库），保持既有调用方接口兼容。"""
+    return [assign_single_bank(question_type, difficulty, tags)]
 
 
 def in_bank(banks_json: str, bank: str) -> bool:
-    try:
-        return bank in json.loads(banks_json or "[]")
-    except (ValueError, TypeError):
-        return False
+    return bank in parse_bank_list(banks_json)

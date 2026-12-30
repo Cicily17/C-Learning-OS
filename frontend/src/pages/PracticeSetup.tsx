@@ -164,7 +164,9 @@ export default function PracticeSetup() {
     setBusy(true)
     try {
       const res = await practiceApi.create(config as unknown as Record<string, unknown>)
-      const extra = res.data.auto_generated ? `（其中 ${res.data.auto_generated} 道为自动补充生成）` : ''
+      const extra = res.data.auto_generated
+        ? `（其中 ${res.data.auto_generated} 道在当前题库内自动补充生成）`
+        : ''
       toast(`已生成 ${res.data.total_count} 道题目${extra}`, 'success')
       sessionStorage.setItem('clo_practice_start', String(Date.now()))
       navigate(`/practice/session/${res.data.session_id}`)
@@ -177,7 +179,7 @@ export default function PracticeSetup() {
       <PageHeader
         eyebrow="PRACTICE CENTER // 编程练习"
         title="配置你的练习"
-        description="先选择题库，再选知识点与条件。系统只从该题库真实组卷；题量不足时会按条件补足，并明确提示。"
+        description="先选择题库，再选知识点与条件。每道题只归属一个题库，系统严格只从该题库组卷；题量不足时会在当前题库内按条件补足，并明确提示。"
         aside={
           <div className="flex flex-wrap items-center gap-2">
             <span className="tag"><CheckSquare size={12} className="mr-1" /> 已选 {selectedKps.length} 个知识点</span>
@@ -364,7 +366,7 @@ export default function PracticeSetup() {
               </div>
             ) : available !== null && available < finalCount && (
               <div className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs leading-5 text-challenge-soft/90">
-                题库现有 {available} 道符合条件，不足 {finalCount} 道。开始练习时系统会按条件自动补充生成真实题目，
+                当前题库现有 {available} 道符合条件，不足 {finalCount} 道。开始练习时系统会在当前题库内按条件补充生成真实题目（不串到其他题库），
                 也可用下方「AI 出题」提前补足。
               </div>
             )}
@@ -388,7 +390,7 @@ export default function PracticeSetup() {
                 </button>
               </div>
             <p className="mb-3 text-xs leading-5 text-steel-500">
-              勾选条件后若题目不足，可让 AI 按知识点即时出题，或自己编写题目。新题将归入当前选择题库（{banks.find((b) => b.key === selectedBank)?.name || '全部题库'}）。
+              勾选条件后若题目不足，可让 AI 按知识点即时出题，或自己编写题目。新题将只归入当前选择题库（{banks.find((b) => b.key === selectedBank)?.name || '全部题库'}），不会串到其他题库。
             </p>
             <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2">
