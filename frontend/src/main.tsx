@@ -8,6 +8,9 @@ import './styles/index.css'
 import '@astryxdesign/core/reset.css'
 import '@astryxdesign/core/astryx.css'
 import { AppThemeProvider } from './theme'
+import { installShareCodeGuard } from './lib/sharecode'
+
+installShareCodeGuard()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

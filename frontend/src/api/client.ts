@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getShareCode, withShareCode } from '../lib/sharecode'
 
 const api = axios.create({
   baseURL: '/api',
@@ -11,6 +12,8 @@ api.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`
     config.headers['X-Auth-Token'] = token
   }
+  const sharecode = getShareCode()
+  if (sharecode) config.params = { ...config.params, sharecode }
   return config
 })
 
@@ -20,7 +23,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.removeItem('clo_token')
       localStorage.removeItem('clo_user')
-      if (window.location.pathname !== '/login') window.location.href = '/login'
+      if (window.location.pathname !== '/login') window.location.href = withShareCode('/login')
     }
     return Promise.reject(new Error(readError(error)))
   },
