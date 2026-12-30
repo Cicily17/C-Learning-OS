@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Sparkles, Terminal, Loader2, Check, ChevronDown,
@@ -68,6 +68,15 @@ export default function CodeAnswerWorkspace({
     try { return JSON.parse(question.tags_json || '[]') as string[] } catch { return [] }
   }, [question.tags_json])
   const testHint = useMemo(() => extractTestHint(question.question_content), [question.question_content])
+
+  // 切换题目时清空上一题的运行输出与 stdin，避免串题
+  useEffect(() => {
+    setRunResult(null)
+    setStdin('')
+    setCompletions([])
+    setCaret(null)
+    setPopup(null)
+  }, [question.question_id])
 
   const refreshCompletions = (value: string, cursor: number) => {
     const ta = taRef.current
@@ -279,7 +288,7 @@ export default function CodeAnswerWorkspace({
             </button>}>
             {showTest && (
               <div className="space-y-2 text-xs leading-6 text-steel-400">
-                <Text>服务端使用 gcc -std=c11 语法检查 + 受限 C 解释器执行；在下方运行区填写 stdin 可本地自测。</Text>
+                <Text>服务端使用 gcc -std=c11 真实编译并运行（支持 scanf / stdin，含超时与资源限制）；在下方运行区填写 stdin 可自测。</Text>
                 {testHint && (
                   <div className="rounded-lg border border-learn/25 bg-learn/5 p-3 font-mono text-xs leading-6 text-steel-300">
                     <div className="mb-1 text-learn">输入 / 输出示例（来自题干）</div>

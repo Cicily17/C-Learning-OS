@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Highlight, themes } from 'prism-react-renderer'
 import {
-  ArrowLeft, ArrowRight, Flag, Bookmark, Lightbulb, Eye, Send,
+  ArrowLeft, ArrowRight, Bookmark, Lightbulb, Eye, Send,
   Timer, CheckCircle2, XCircle, ChevronLeft,
 } from 'lucide-react'
 import { aiApi, practiceApi } from '../api/client'
@@ -159,6 +159,9 @@ export default function PracticeSession() {
           }`}>
             <Timer size={14} /> {fmt(remaining === null ? elapsed : remaining)}
           </div>
+          <button className="btn-ghost text-xs" onClick={submit}>
+            <Send size={14} /> 提交所有答案
+          </button>
         </div>
       </div>
       <ProgressBar value={(answeredCount / questions.length) * 100} />
@@ -183,9 +186,6 @@ export default function PracticeSession() {
                 <ArrowLeft size={13} /> 上一题
               </button>
               <span className="text-xs text-steel-500">第 {index + 1} / {questions.length} 题 · 已答 {answeredCount}</span>
-              <button className="btn-ghost text-xs" disabled={index === questions.length - 1} onClick={() => go(index + 1)}>
-                下一题 <ArrowRight size={13} />
-              </button>
             </div>
           </Panel>
 
@@ -209,10 +209,10 @@ export default function PracticeSession() {
                   <button className="btn-ghost text-xs" onClick={reveal}><Eye size={14} /> 参考答案</button>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button className="btn-ghost text-xs" onClick={() => go(Math.min(questions.length - 1, index + 1))}>
-                    <Flag size={14} /> 跳过
+                  <button className="btn-primary text-xs" disabled={index === questions.length - 1}
+                    onClick={() => go(index + 1)}>
+                    下一题 <ArrowRight size={14} />
                   </button>
-                  <button className="btn-primary text-xs" onClick={submit}><Send size={14} /> 提交并查看结果</button>
                 </div>
               </>
             }
@@ -251,9 +251,6 @@ export default function PracticeSession() {
           <div className="mt-4 flex gap-2">
             <button className="btn-ghost flex-1 text-xs" disabled={index === 0} onClick={() => go(index - 1)}>
               <ArrowLeft size={13} /> 上一题
-            </button>
-            <button className="btn-ghost flex-1 text-xs" disabled={index === questions.length - 1} onClick={() => go(index + 1)}>
-              下一题 <ArrowRight size={13} />
             </button>
           </div>
         </Panel>
@@ -304,12 +301,10 @@ export default function PracticeSession() {
                 <button className="btn-ghost text-xs" onClick={toggleFav}>
                   <Bookmark size={14} fill={favoriteMap[q.id] ? 'currentColor' : 'none'} /> {favoriteMap[q.id] ? '已收藏' : '收藏'}
                 </button>
-                <button className="btn-ghost text-xs" onClick={() => go(Math.min(questions.length - 1, index + 1))}>
-                  <Flag size={14} /> 跳过
-                </button>
               </div>
-              <button className="btn-primary text-xs" onClick={submit}>
-                <Send size={14} /> 提交并查看结果
+              <button className="btn-primary text-xs" disabled={index === questions.length - 1}
+                onClick={() => go(index + 1)}>
+                下一题 <ArrowRight size={14} />
               </button>
             </div>
           </Panel>

@@ -362,6 +362,22 @@ def submit_session(
         raise HTTPException(status_code=404, detail="练习会话不存在")
     if session.status == "submitted":
         raise HTTPException(status_code=400, detail="本次练习已提交")
+    # 原子占位：防止并发双击/多端同时提交导致重复加分与错题计数
+    claimed = (
+        db.query(models.PracticeSession)
+        .filter(
+            models.PracticeSession.id == session_id,
+            models.PracticeSession.user_id == user.id,
+            models.PracticeSession.status == "in_progress",
+        )
+        .update(
+            {"status": "submitted", "submitted_at": datetime.now(timezone.utc)},
+            synchronize_session=False,
+        )
+    )
+    if not claimed:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="本次练习已提交")
 
     answers = (
         db.query(models.PracticeAnswer)

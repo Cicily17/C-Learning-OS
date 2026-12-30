@@ -1,5 +1,6 @@
 """AI 引擎：大模型调用 + 增强版内置 C11 规则/知识库/gcc 静态诊断引擎 + 受限 C 代码执行。"""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -516,47 +517,112 @@ def validate_c_code(code: str) -> str | None:
     return None
 
 
+def _gcc_run(code: str, stdin: str = "") -> dict | None:
+    """使用 gcc 编译并真实执行 C11 代码；执行被策略拦截或环境不支持时返回 None 以回退解释器。"""
+    compiler = shutil.which("gcc")
+    if not compiler:
+        return None
+    tmp = tempfile.mkdtemp(prefix="clo_c_")
+    try:
+        src = Path(tmp) / "main.c"
+        exe = Path(tmp) / ("main.exe" if os.name == "nt" else "main")
+        src.write_text(code, encoding="utf-8")
+        flags = subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0
+        try:
+            compiled = subprocess.run(
+                [compiler, "-std=c11", "-O2", "-Wall", str(src), "-o", str(exe)],
+                cwd=tmp, capture_output=True, text=True, timeout=12,
+                errors="replace", creationflags=flags,
+            )
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "stage": "compile", "message": "编译超时（12 秒），请检查代码复杂度"}
+        compile_log = (compiled.stderr or "")
+        compile_log = compile_log.replace(tmp + os.sep, "").replace(tmp + "/", "")[:2000]
+        if compiled.returncode != 0 or not exe.exists():
+            return {
+                "ok": False, "stage": "compile", "stdout": "",
+                "message": compile_log or "编译失败",
+                "compile_check": compile_log or "编译失败",
+                "engine": "gcc-c11",
+            }
+
+        def _limits():
+            try:
+                import resource
+                resource.setrlimit(resource.RLIMIT_CPU, (3, 3))
+                resource.setrlimit(resource.RLIMIT_AS, (256 * 1024 * 1024, 256 * 1024 * 1024))
+                resource.setrlimit(resource.RLIMIT_FSIZE, (1024 * 1024, 1024 * 1024))
+            except Exception:
+                pass
+
+        try:
+            proc = subprocess.run(
+                [str(exe)], input=(stdin or ""), capture_output=True, text=True,
+                timeout=5, errors="replace", cwd=tmp,
+                preexec_fn=_limits if os.name != "nt" else None,
+                creationflags=flags,
+            )
+        except subprocess.TimeoutExpired as exc:
+            partial = exc.stdout or ""
+            if isinstance(partial, bytes):
+                partial = partial.decode("utf-8", "replace")
+            return {
+                "ok": False, "stage": "runtime", "stdout": partial[:4000],
+                "exit_code": -1, "message": "运行超时（5 秒），请检查是否存在死循环或输入等待",
+                "compile_check": compile_log.strip() or "通过 gcc -std=c11 编译",
+                "engine": "gcc-c11",
+            }
+        stdout = (proc.stdout or "")[:4000]
+        stderr = (proc.stderr or "")[:2000]
+        rc = proc.returncode
+        ok = rc == 0
+        message = ""
+        if not ok:
+            sig = abs(rc) if rc < 0 else (rc - 128 if rc > 128 else 0)
+            hints = {
+                8: "浮点异常：检查除以零",
+                6: "程序异常中止（Abort）：检查断言或内存错误",
+                11: "段错误（Segmentation Fault）：检查数组越界、空指针解引用及 scanf 是否漏写 &",
+                24: "CPU 时间超限：检查死循环",
+                25: "输出超限：程序产生了过多输出",
+            }
+            if sig in hints:
+                message = hints[sig]
+            elif rc != 0:
+                message = f"程序退出码 {rc}"
+            if stderr.strip():
+                message = (message + "\n" + stderr.strip()) if message else stderr.strip()
+        return {
+            "ok": ok, "stage": "runtime", "stdout": stdout, "exit_code": rc,
+            "message": message,
+            "compile_check": compile_log.strip() or "通过 gcc -std=c11 编译",
+            "engine": "gcc-c11",
+        }
+    except (OSError, subprocess.SubprocessError):
+        return None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def run_c(code: str, stdin: str = "") -> dict:
-    """安全执行：静态拦截 → gcc C11 编译校验 → 受限 C 子集解释器执行。
-    本机应用控制策略禁止执行新生成的二进制，因此不生成可执行文件；
-    解释器有步数上限，等价于超时保护。生产环境应使用容器隔离。"""
+    """安全执行：静态拦截 → gcc C11 编译并真实运行（支持 stdin）→ 受限解释器兜底。
+    每次请求使用独立临时目录，无共享进程状态，可并发执行；生产环境建议容器隔离。"""
     problem = validate_c_code(code)
     if problem:
         return {"ok": False, "stage": "validation", "message": problem}
-    compiler = shutil.which("gcc")
-    compile_check = ""
-    if compiler:
-        tmp = tempfile.mkdtemp(prefix="clo_c_")
-        try:
-            src = Path(tmp) / "main.c"
-            src.write_text(code, encoding="utf-8")
-            try:
-                checked = subprocess.run(
-                    [compiler, "-std=c11", "-fsyntax-only", "-Wall", "main.c"],
-                    cwd=tmp, capture_output=True, text=True, timeout=10,
-                    errors="replace",
-                    creationflags=subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
-                )
-                compile_check = (checked.stderr or "")[:2000]
-                if checked.returncode != 0:
-                    return {"ok": False, "stage": "compile", "message": compile_check or "编译失败"}
-            except subprocess.TimeoutExpired:
-                return {"ok": False, "stage": "compile", "message": "编译检查超时（10 秒）"}
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+    compiled = _gcc_run(code, stdin)
+    if compiled is not None:
+        return compiled
 
-    result = run_source(code)
+    result = run_source(code, stdin)
     payload = {
         "ok": result["ok"],
         "stage": "runtime",
         "stdout": result.get("stdout", ""),
         "exit_code": result.get("exit_code", -1),
-        "compile_check": compile_check or (
-            "通过 gcc -std=c11 语法检查" if compiler
-            else "当前环境未安装 gcc，已跳过硬编译检查，由受限解释器直接执行"
-        ),
+        "compile_check": "当前环境无法执行 gcc 编译产物，已由内置受限解释器执行",
         "engine": "restricted-interpreter",
-        "limitation": "支持变量、数组、指针、函数、分支与循环及 printf/strlen/sizeof；不支持结构体、文件 IO、多线程等完整 C11 特性",
+        "limitation": "支持变量、数组、指针、函数、分支与循环及 printf/scanf/strlen/sizeof；不支持结构体、文件 IO、多线程等完整 C11 特性",
     }
     if not result["ok"]:
         payload["message"] = result.get("error", "执行失败")

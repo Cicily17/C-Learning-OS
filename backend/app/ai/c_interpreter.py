@@ -191,6 +191,31 @@ class Parser:
             step = self.expression() if not self.at(")") else None
             self.eat(")")
             return ("for", init, cond, step, self.statement())
+        if self.at("switch"):
+            self.eat("switch")
+            self.eat("(")
+            cond = self.expression()
+            self.eat(")")
+            self.eat("{")
+            cases: list = []
+            while not self.at("}"):
+                if self.peek()[0] == "EOF":
+                    raise CError("缺少右花括号 }")
+                if self.at("case"):
+                    self.eat("case")
+                    val = self.ternary()
+                    self.eat(":")
+                    cases.append((val, []))
+                elif self.at("default"):
+                    self.eat("default")
+                    self.eat(":")
+                    cases.append((None, []))
+                else:
+                    if not cases:
+                        raise CError("switch 中 case 之前不能有语句")
+                    cases[-1][1].append(self.statement())
+            self.eat("}")
+            return ("switch", cond, cases)
         if self.at("return"):
             self.eat("return")
             expr = self.expression() if not self.at(";") else ("num", 0)
@@ -252,7 +277,7 @@ class Parser:
 
     def assign(self):
         left = self.ternary()
-        if self.peek()[1] in ("=", "+=", "-=", "*=", "/="):
+        if self.peek()[1] in ("=", "+=", "-=", "*=", "/=", "%="):
             op = self.eat()[1]
             right = self.assign()
             return ("assign", op, left, right)
@@ -281,8 +306,28 @@ class Parser:
             node = ("bin", op, node, rhs)
         return node
 
+    SIZEOF_TYPES = {
+        "char": 1, "short": 2, "int": 4, "long": 8, "float": 4,
+        "double": 8, "unsigned": 4, "signed": 4, "size_t": 8, "void": 1,
+    }
+
     def unary(self):
-        if self.peek()[1] in ("!", "-", "+", "&", "*", "++", "--"):
+        if self.at("sizeof") and self.peek(1)[1] == "(" and self.peek(2)[1] in self.SIZEOF_TYPES:
+            self.eat("sizeof")
+            self.eat("(")
+            kind = self.eat()[1]
+            is_ptr = False
+            while self.at("*") or self.at("const"):
+                if self.at("*"):
+                    is_ptr = True
+                self.eat()
+            self.eat(")")
+            return ("num", 8 if is_ptr else self.SIZEOF_TYPES[kind])
+        if self.peek()[1] in ("++", "--"):
+            op = self.eat()[1]
+            target = self.unary()
+            return ("pre", op, target)
+        if self.peek()[1] in ("!", "-", "+", "&", "*"):
             op = self.eat()[1]
             return ("un", op, self.unary())
         return self.postfix()
@@ -378,11 +423,13 @@ def _fmt_printf(fmt: str, args: list) -> str:
 
 
 class Interpreter:
-    def __init__(self):
+    def __init__(self, stdin: str = ""):
         self.scopes = [{}]
         self.funcs: dict[str, Func] = {}
         self.steps = 0
         self.output = []
+        self.stdin = stdin or ""
+        self.stdin_pos = 0
 
     def lookup(self, name):
         for scope in reversed(self.scopes):
@@ -477,8 +524,12 @@ class Interpreter:
             rv = self.eval(right)
             if op != "=":
                 lv = self.eval(left)
-                rv = {"+=": lambda: lv + rv, "-=": lambda: lv - rv,
-                      "*=": lambda: lv * rv, "/=": lambda: lv / rv}[op]()
+                try:
+                    rv = {"+=": lambda: lv + rv, "-=": lambda: lv - rv,
+                          "*=": lambda: lv * rv, "/=": lambda: lv / rv,
+                          "%=": lambda: int(lv) % int(rv)}[op]()
+                except ZeroDivisionError:
+                    raise CError("运行时错误：除以零")
             self.assign_to(left, rv)
             return rv
         if kind == "bin":
@@ -536,6 +587,11 @@ class Interpreter:
             old = self.eval(target)
             self.assign_to(target, old + 1 if op == "++" else old - 1)
             return old
+        if kind == "pre":
+            op, target = node[1], node[2]
+            new = self.eval(target) + (1 if op == "++" else -1)
+            self.assign_to(target, new)
+            return new
         if kind == "index":
             arr = self.eval(node[1])
             idx = int(self.eval(node[2]))
@@ -557,6 +613,54 @@ class Interpreter:
             return self.call(node)
         raise CError(f"不支持的表达式：{kind}")
 
+    def _scan_value(self, spec: str):
+        s = self.stdin
+        n = len(s)
+        if spec == "c":
+            if self.stdin_pos >= n:
+                return None
+            ch = s[self.stdin_pos]
+            self.stdin_pos += 1
+            return ord(ch)
+        while self.stdin_pos < n and s[self.stdin_pos].isspace():
+            self.stdin_pos += 1
+        if self.stdin_pos >= n:
+            return None
+        if spec == "s":
+            start = self.stdin_pos
+            while self.stdin_pos < n and not s[self.stdin_pos].isspace():
+                self.stdin_pos += 1
+            return s[start:self.stdin_pos]
+        m = re.match(r"[+-]?(?:0[xX][0-9a-fA-F]+|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)", s[self.stdin_pos:])
+        if not m:
+            return None
+        self.stdin_pos += m.end()
+        text = m.group(0)
+        if spec in ("f", "F", "e", "g"):
+            return float(text)
+        if spec == "x":
+            return int(text, 16)
+        return int(float(text))
+
+    @staticmethod
+    def _write_scan(dest, val, spec: str):
+        arr = None
+        if isinstance(dest, ArrayRef):
+            arr = dest
+        elif isinstance(dest, Ptr) and isinstance(dest.target, ArrayRef):
+            arr = dest.target
+        if arr is not None and spec == "s":
+            text = str(val)
+            for i, ch in enumerate(text[:len(arr.cells) - 1]):
+                arr.cells[i].set(ord(ch))
+            if arr.cells:
+                arr.cells[min(len(text), len(arr.cells) - 1)].set(0)
+            return
+        cell = dest.cell() if isinstance(dest, Ptr) else (dest if isinstance(dest, Cell) else None)
+        if cell is None:
+            raise CError("scanf 参数必须是变量地址 &x 或字符数组")
+        cell.set(val)
+
     def call(self, node):
         name_node = node[1]
         name = name_node[1] if name_node[0] == "id" else ""
@@ -577,6 +681,29 @@ class Interpreter:
                 args.append("".join(chr(c.get()) for c in v.cells if c.get()))
             else:
                 args.append(v)
+        if name == "scanf":
+            fmt = str(args[0]) if args else ""
+            specs = re.findall(r"%[-+0-9.]*([diufFeEgGxXcs])", fmt)
+            assigned = 0
+            for spec in specs:
+                dest = raw_args[assigned + 1] if assigned + 1 < len(raw_args) else None
+                if dest is None:
+                    break
+                val = self._scan_value(spec.lower())
+                if val is None:
+                    break
+                self._write_scan(dest, val, spec.lower())
+                assigned += 1
+            return assigned
+        if name == "getchar":
+            if self.stdin_pos >= len(self.stdin):
+                return -1
+            ch = ord(self.stdin[self.stdin_pos])
+            self.stdin_pos += 1
+            return ch
+        if name == "putchar":
+            self.output.append(chr(int(args[0])) if 0 <= int(args[0]) < 0x110000 else "?")
+            return int(args[0])
         if name == "printf":
             self.output.append(_fmt_printf(str(args[0]), args[1:]))
             return len("".join(self.output))
@@ -585,6 +712,20 @@ class Interpreter:
             return 0
         if name == "strlen":
             return len(str(args[0]))
+        if name == "strcmp":
+            a, b = str(args[0]), str(args[1])
+            return (a > b) - (a < b)
+        if name == "strcpy":
+            dest = raw_args[0] if raw_args else None
+            arr = dest if isinstance(dest, ArrayRef) else (dest.target if isinstance(dest, Ptr) and isinstance(dest.target, ArrayRef) else None)
+            if arr is None:
+                raise CError("strcpy 目标必须是字符数组")
+            text = str(args[1])
+            for i, ch in enumerate(text[:len(arr.cells)]):
+                arr.cells[i].set(ord(ch))
+            if len(text) < len(arr.cells):
+                arr.cells[len(text)].set(0)
+            return args[1]
         if name == "abs":
             return abs(args[0])
         f = self.funcs.get(name)
@@ -653,6 +794,26 @@ class Interpreter:
                     pass
                 if node[3]:
                     self.eval(node[3])
+        elif kind == "switch":
+            value = self.eval(node[1])
+            cases = node[2]
+            start = None
+            for idx, (val, _) in enumerate(cases):
+                if val is not None and self.eval(val) == value:
+                    start = idx
+                    break
+            if start is None:
+                for idx, (val, _) in enumerate(cases):
+                    if val is None:
+                        start = idx
+                        break
+            if start is not None:
+                try:
+                    for _, stmts in cases[start:]:
+                        for stmt in stmts:
+                            self.exec(stmt)
+                except BreakSignal:
+                    pass
         elif kind == "return":
             raise ReturnSignal(self.eval(node[1]))
         elif kind == "break":
@@ -677,8 +838,8 @@ class Interpreter:
             self.scopes.pop()
 
 
-def run_source(code: str) -> dict:
-    interp = Interpreter()
+def run_source(code: str, stdin: str = "") -> dict:
+    interp = Interpreter(stdin)
     try:
         ast = Parser(tokenize(code)).parse()
         rc = interp.run(ast)

@@ -323,6 +323,22 @@ def submit_exam(
         raise HTTPException(status_code=404, detail="考试会话不存在")
     if session.status == "submitted":
         raise HTTPException(status_code=400, detail="本场考试已交卷，记录已锁定")
+    # 原子占位：防止并发重复交卷导致重复加分与错题计数
+    claimed = (
+        db.query(models.ExamSession)
+        .filter(
+            models.ExamSession.id == session.id,
+            models.ExamSession.user_id == user.id,
+            models.ExamSession.status == "in_progress",
+        )
+        .update(
+            {"status": "submitted", "submitted_at": datetime.now(timezone.utc)},
+            synchronize_session=False,
+        )
+    )
+    if not claimed:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="本场考试已交卷，记录已锁定")
 
     rows = (
         db.query(models.ExamAnswer, models.ExamQuestion, models.ExamAnswerKey)

@@ -144,10 +144,15 @@ export default function ExamSession() {
           </div>
           <div className="mt-1 text-xs text-steel-500">考试进行中 · 答案已封存 · 交卷后方可查看成绩</div>
         </div>
-        <div className={`flex items-center gap-2 rounded-lg border px-4 py-2 font-mono text-sm ${
-          remaining !== null && remaining < 300 ? 'border-danger/60 bg-danger/10 text-danger shadow-glow-orange' : 'border-learn/40 bg-learn/5 text-learn shadow-glow-blue'
-        }`}>
-          <Timer size={16} /> {remaining === null ? '--:--' : fmt(remaining)}
+        <div className="flex items-center gap-3">
+          <div className={`flex items-center gap-2 rounded-lg border px-4 py-2 font-mono text-sm ${
+            remaining !== null && remaining < 300 ? 'border-danger/60 bg-danger/10 text-danger shadow-glow-orange' : 'border-learn/40 bg-learn/5 text-learn shadow-glow-blue'
+          }`}>
+            <Timer size={16} /> {remaining === null ? '--:--' : fmt(remaining)}
+          </div>
+          <button className="btn-ghost text-xs" onClick={() => setShowSubmit(true)}>
+            <Send size={14} /> 交卷
+          </button>
         </div>
       </div>
       <ProgressBar value={(answeredCount / questions.length) * 100} />
@@ -171,7 +176,6 @@ export default function ExamSession() {
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink-700/50 pt-3">
               <button className="btn-ghost text-xs" disabled={index === 0} onClick={() => go(index - 1)}><ChevronLeft size={13} /> 上一题</button>
               <span className="text-xs text-steel-500">已作答 {answeredCount}/{questions.length} · 标记 {markedCount}</span>
-              <button className="btn-ghost text-xs" disabled={index === questions.length - 1} onClick={() => go(index + 1)}>下一题 <ChevronRight size={13} /></button>
             </div>
           </Panel>
 
@@ -191,7 +195,10 @@ export default function ExamSession() {
                 <button className={`btn-ghost text-xs ${marked[q.id] ? 'border-challenge/50 text-challenge-soft' : ''}`} onClick={toggleMark}>
                   <Flag size={14} /> {marked[q.id] ? '已标记疑难' : '标记疑难'}
                 </button>
-                <button className="btn-primary text-xs" onClick={() => setShowSubmit(true)}><Send size={14} /> 交卷</button>
+                <button className="btn-primary text-xs" disabled={index === questions.length - 1}
+                  onClick={() => go(index + 1)}>
+                  下一题 <ChevronRight size={14} />
+                </button>
               </>
             }
           />
@@ -230,7 +237,6 @@ export default function ExamSession() {
           </div>
           <div className="mt-4 flex gap-2">
             <button className="btn-ghost flex-1 text-xs" disabled={index === 0} onClick={() => go(index - 1)}><ChevronLeft size={13} /> 上一题</button>
-            <button className="btn-ghost flex-1 text-xs" disabled={index === questions.length - 1} onClick={() => go(index + 1)}>下一题 <ChevronRight size={13} /></button>
           </div>
         </Panel>
 
@@ -275,8 +281,9 @@ export default function ExamSession() {
               <button className={`btn-ghost text-xs ${marked[q.id] ? 'border-challenge/50 text-challenge-soft' : ''}`} onClick={toggleMark}>
                 <Flag size={14} /> {marked[q.id] ? '已标记疑难' : '标记疑难'}
               </button>
-              <button className="btn-primary text-xs" onClick={() => setShowSubmit(true)}>
-                <Send size={14} /> 交卷
+              <button className="btn-primary text-xs" disabled={index === questions.length - 1}
+                onClick={() => go(index + 1)}>
+                下一题 <ChevronRight size={14} />
               </button>
             </div>
           </Panel>
