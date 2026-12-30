@@ -209,6 +209,33 @@ STATIC = BASE / "static"
 if (STATIC / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
 
+# HTML 入口禁止缓存，避免重新发布后浏览器/网关仍加载旧版 index.html 与旧 JS 包
+NO_CACHE_HEADERS = {
+    "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
+
+
+def _index_html() -> FileResponse:
+    """给 index.html 的静态资源引用追加构建版本参数，进一步规避历史缓存。"""
+    index_path = STATIC / "index.html"
+    assets_dir = STATIC / "assets"
+    stamp = "0"
+    if assets_dir.is_dir():
+        js_files = list(assets_dir.glob("*.js"))
+        if js_files:
+            stamp = max(f.stat().st_mtime_ns for f in js_files)
+    raw = index_path.read_text(encoding="utf-8")
+    import re as _re
+    raw = _re.sub(
+        r'(/(?:assets|brand)/[^"\']+?)(?=["\'])',
+        lambda m: f"{m.group(1)}{'&' if '?' in m.group(1) else '?'}v={stamp}",
+        raw,
+    )
+    from fastapi.responses import HTMLResponse
+    return HTMLResponse(content=raw, headers=NO_CACHE_HEADERS)
+
 
 @app.get("/{full_path:path}")
 def spa(full_path: str):
@@ -217,8 +244,8 @@ def spa(full_path: str):
     if full_path:
         target = (STATIC / full_path).resolve()
         if str(target).startswith(str(STATIC.resolve())) and target.is_file():
-            return FileResponse(target)
-    return FileResponse(STATIC / "index.html")
+            return FileResponse(target, headers=NO_CACHE_HEADERS if target.suffix in (".html", ".json") else None)
+    return _index_html()
 
 
 if __name__ == "__main__":
